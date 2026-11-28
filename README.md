@@ -106,3 +106,7 @@ src/
 examples/          sample layout traced from a promo screenshot
 test/              vitest suite (compile, render, lint, autofix, protocol, SSRF)
 ```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). Truvek Comply is MIT too.
