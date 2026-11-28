@@ -9,7 +9,7 @@ Agent-first MCP server. Agents describe email as a typed layout; we compile inbo
 - Every compiler rendering choice gets a `decide()` entry explaining why.
 - Compiled output for every dialect must pass `design_lint` with zero errors (enforced in tests).
 - ESP syntax changes: update `dialects.ts` and the `verified` source/date.
-- Keep tool names namespaced (`design_*`, `deliver_*`) so they sit beside Truvek Comply tools (`comply_*`) in one server.
+- Keep tool names namespaced (`design_*`, `deliver_*`). Agents often connect Design and Comply side by side; Comply's tools are `check_message`, `classify_message`, `explain_rule` and `list_rules`.
 
 ## Security baseline (non-negotiable)
 - No secret keys in code, CLAUDE.md, or any committed file. `.env` and local agent files are gitignored.
@@ -17,11 +17,11 @@ Agent-first MCP server. Agents describe email as a typed layout; we compile inbo
 - Rate limiting and auth stay on `/mcp`.
 - No customer data is logged or stored.
 
-## Merging with Truvek Comply
-Target shape: one remote MCP server at truvek.io exposing `comply_*`, `design_*` and `deliver_*` tools.
-1. Move `src/` into the Comply repo as `packages/design` (or `src/design`) and export `registerDesignTools(server)` from `server.ts` instead of creating a new McpServer.
-2. Call it from Comply's server factory so both tool sets share auth, rate limits and transport.
-3. After `design_compile` passes, chain to the Comply pre-send check in `next_step`.
+## Relationship to Truvek Comply (decided 28 Nov 2026)
+Design and Comply stay separate services. Do not port or merge code between them: Comply is Python, Design is TypeScript.
+- Comply: https://truvek.io/mcp (repo Truckling/sendcheck). Design: https://design.truvek.io/mcp (this repo).
+- The suite joins up in the website, the docs and `next_step`: after `design_compile` or `design_lint` passes for a marketing email, `next_step` points to Comply's `check_message`.
+- Match Comply's auth model. Both run open with per-IP rate limits today; if Comply adds keys, Design uses the same scheme.
 
 ## Commands
 npm run build · npm test · npm run dev (stdio) · npm run start:http
