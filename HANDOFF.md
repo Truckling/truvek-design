@@ -1,35 +1,62 @@
-# Handoff prompt for Claude Code
+# Truvek Design: handoff for Claude Code
 
-Paste everything below the line into Claude Code, opened in your Truvek Comply repo.
-Before you do, unzip truvek-design.zip so the `truvek-design` folder sits next to the Comply repo (same parent folder).
+## Before you start (you, not Claude Code)
+
+1. Unzip truvek-design.zip so the `truvek-design` folder sits next to your Truvek Comply repo, in the same parent folder.
+2. In `truvek-design`, run `npm install` then `npm test`. All 23 tests should pass.
+3. Open Claude Code in your **Truvek Comply** repo.
+4. Paste everything below the line as your first message.
+5. Claude Code will stop twice for your go-ahead: after its audit plan, and before anything goes public.
 
 ---
 
-You are merging a finished, tested package called Truvek Design into this repo (Truvek Comply, the compliance MCP behind truvek.io). The source is in `../truvek-design`. Read `../truvek-design/README.md` and `../truvek-design/CLAUDE.md` first, then inspect this repo's structure, MCP server setup, transport, auth, deployment and tests before changing anything.
+You are adding a finished, tested package called Truvek Design to the Truvek suite. Truvek Comply (this repo) is a Python package and MCP server behind truvek.io that checks email and SMS against spam and privacy law. Truvek Design is a TypeScript MCP server in `../truvek-design` that turns screenshots, Figma frames or briefs into inbox-proof email HTML and lints any email HTML with explained findings.
 
-Goal: one MCP server at truvek.io exposing the existing Comply tools plus the Design tools (`design_get_guide`, `design_get_schema`, `design_extract_brand`, `design_compile`, `design_lint`, `design_autofix`, `design_explain_rule`, `deliver_send_requirements`). Agents are the primary users, so tool names, descriptions and error messages stay agent-first.
+Read `../truvek-design/README.md`, `../truvek-design/CLAUDE.md` and `../truvek-design/docs/website-mockup.dc.html` first. Then audit this repo before changing anything.
 
-Do this in order and stop to show me a plan after step 2:
+Agents are the primary users of both products. Tool names, descriptions, errors and outputs must stay written for a model to act on without a human.
 
-1. Audit this repo: language, package manager, MCP SDK version, how tools are registered, transport (stdio, Streamable HTTP, SSE), auth, rate limiting, hosting, CI, test runner. Note any conflicts with the Design package (Node and SDK versions, zod version, ESM v CommonJS, lint config).
-2. Propose where Design lives (e.g. `src/design/` or `packages/design/` if this is a monorepo) and how its tools plug into the existing server factory. Show me the plan and wait for my go-ahead.
-3. Move the code across. Refactor `../truvek-design/src/server.ts` into an exported `registerDesignTools(server)` that registers onto this repo's existing McpServer instead of creating a new one. Drop Design's own `http.ts` and `stdio.ts` if this repo already has transports; keep its auth and rate limiting only where this repo lacks an equivalent.
-4. Tool naming: keep `design_*` and `deliver_*`. If Comply tools are not namespaced, prefix them `comply_*` only if that will not break existing users; otherwise leave them and tell me.
-5. Chain the suites: when `design_compile` or `design_lint` passes for a marketing email, make `next_step` tell the agent to run the Comply pre-send check, using its real tool name.
-6. Bring the tests and fixtures across (`test/design.test.ts`, `test/fixtures/ai-generated.html`, `examples/promo-from-screenshot.json`) and adapt them to this repo's test runner. All existing Comply tests and all Design tests must pass. Compiled output for every dialect must lint with zero errors.
-7. Make CI run typecheck, tests and build on every push and pull request (adapt `../truvek-design/.github/workflows/ci.yml` if there is no CI yet).
-8. Update this repo's README and CLAUDE.md with the Design tools, the agent loop, and the roadmap from Design's CLAUDE.md.
-9. Work on a new branch `feat/design-suite`, commit in logical steps, push, and open a pull request with a summary of the changes, test results and anything you could not verify.
+## Architecture decision (already made)
 
-Security baseline, non-negotiable:
-- No secret keys in code, CLAUDE.md, agent files or any committed file. `.env` and local agent files gitignored. Keys from environment variables only.
-- Remote endpoint keeps real auth and rate limiting; nothing protected by obscurity.
-- Outbound fetches only through Design's `safeFetch` (https, public IPs only, redirect re-validation, size and time caps). Fix the noted DNS rebinding gap by pinning the resolved IP with an undici dispatcher.
-- No customer email content or data logged or stored.
+Comply is Python and Design is TypeScript. Do NOT port or merge the code into this repo. Instead:
 
-Known items to verify and report back on:
-- Shopify Email: confirm `{{ unsubscribe_link }}` outputs a URL that works inside `href` (check Shopify's current custom Liquid docs). If it outputs a full link, change the dialect and its test.
-- Provider SDK options in `deliver.ts` (Resend `headers`, SES v2 `Content.Simple.Headers`, Postmark `Headers`, SendGrid `headers`, Nodemailer `list`, Mailgun `h:` params): check each against current docs and correct anything out of date.
-- `design_extract_brand` was never run against a live site. Test it on truvek.io and two other public sites and fix the colour and logo heuristics if results are poor.
+- Design lives in its own GitHub repo, `truvek-design`, and deploys as its own Node service.
+- Public endpoints: Comply stays where it is. Design is served at `https://truvek.io/design/mcp` (or a subdomain such as `design.truvek.io/mcp` if path routing is awkward on the current host). Tell me which, and why.
+- The suite is unified at the website, docs and `next_step` level, not by sharing a process.
 
-Do not change the Design compiler's rendering patterns or weaken lint rules to make tests pass. If something conflicts, stop and tell me.
+## Steps
+
+Stop and show me a plan after step 1.
+
+1. **Audit.** Report on: how and where truvek.io and the Comply MCP endpoint are hosted, the website's stack and repo location, CI, environment variables and secrets handling, auth and rate limiting on the Comply endpoint, and the Comply tool names. Propose a host for the Design Node service that fits (same provider if possible) and how `/design/mcp` routes to it.
+
+2. **Design repo.** In `../truvek-design`:
+   - Create the GitHub repo `truvek-design` (private for now) and push the existing `main` branch. CI is already in `.github/workflows/ci.yml`; confirm it goes green.
+   - Fix the known DNS rebinding gap in `src/brand.ts`: pin the resolved IP for the actual connection with an undici dispatcher, and add a test.
+   - Verify against current vendor docs and fix if wrong: Shopify Email `{{ unsubscribe_link }}` outputs a URL usable inside `href`; provider options in `src/deliver.ts` (Resend `headers`, SES v2 `Content.Simple.Headers`, Postmark `Headers`, SendGrid `headers`, Nodemailer `list`, Mailgun `h:` params).
+   - Run `design_extract_brand` against truvek.io and two other public sites. Improve the colour and logo heuristics if the results are poor.
+   - Update `next_step` text in `src/server.ts` and `src/lint/index.ts` so a passing marketing email points the agent to Comply's pre-send tool by its real name and endpoint.
+   - Add a Dockerfile (or the host's equivalent), a health check on `/healthz`, and deployment config. Set `TRUVEK_API_KEYS` and `TRUST_PROXY` as host secrets, never in files.
+
+3. **Deploy Design.** Deploy to the chosen host, route the public endpoint, and confirm `tools/list` returns all eight tools over Streamable HTTP. Match Comply's auth model: if Comply is open, Design runs in open mode with its built-in rate limit; if Comply uses keys, Design uses the same scheme.
+
+4. **Website.** Build the Design page in the website's existing stack at `truvek.io/design`, following `docs/website-mockup.dc.html` for structure, copy and look:
+   - Header with a Comply / Design suite switch on both pages, so the current Comply page gets the same switch.
+   - Sections in order: hero with the AI-written snippet and lint result, the four-step loop, the rules table, platform tags, the eight tools, the suite band, footer.
+   - The mockup is a design-canvas file. Use it as the visual and copy spec, then write plain semantic HTML and CSS in the site's own conventions.
+   - Fonts: Schibsted Grotesk and JetBrains Mono. Never use Instrument Serif, Playfair Display, Fraunces, DM Serif Display, Inter, Geist, Space Grotesk or Poppins. No purple, no gradients, no Lucide icons.
+   - Copy rules: Australian spelling, sentence case, no em dashes, no exclamation marks, no invented stats or testimonials, no "not just X, it's Y" phrasing.
+   - Replace placeholder links with the real GitHub, endpoint and Comply URLs. Make it work at phone width.
+
+5. **Docs.** Update this repo's README and the site so both products reference each other and show the combined agent loop: design_compile until lint passes, then the Comply check, then deliver_send_requirements if the app sends its own mail.
+
+6. **Ship.** Work on a branch named `feat/design-suite` in each repo, commit in logical steps, and open a pull request per repo with a summary, test results and anything you could not verify. Stop before making `truvek-design` public, and ask me which licence to use (Comply is MIT; Design is currently marked private).
+
+## Non-negotiables
+
+- Never weaken a lint rule or change the compiler's rendering patterns to make a test pass. If something conflicts, stop and tell me.
+- Compiled output for every dialect must lint with zero errors. All existing Comply tests must still pass.
+- No secret keys in code, CLAUDE.md, agent files or any committed file. `.env` and local agent files are gitignored. Keys come from environment variables or host secrets only.
+- Both public endpoints keep real auth or rate limiting. Nothing is protected by being hidden.
+- Outbound fetches only go through `safeFetch` (https, public IPs, redirect re-validation, size and time caps).
+- No customer email content or personal data is logged or stored.

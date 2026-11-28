@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Truvek Design</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F2EC}
+a{color:#0E5E4E}a:hover{color:#0A4236}
+code,pre{font-family:'JetBrains Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="font-family:'Schibsted Grotesk',Helvetica,Arial,sans-serif;color:#14181B;background:#F4F2EC;min-height:100vh">
+
+<header style="border-bottom:1px solid #DDD8CC;background:#F4F2EC">
+<div style="max-width:1200px;margin:0 auto;padding:18px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px;justify-content:space-between">
+<div style="display:flex;align-items:center;gap:28px;flex-wrap:wrap">
+<a href="#" style="font-weight:800;font-size:22px;letter-spacing:-0.02em;color:#14181B;text-decoration:none">truvek</a>
+<nav aria-label="Suite" style="display:flex;gap:4px;background:#E8E4D9;padding:4px;border-radius:8px">
+<a href="#" style="padding:8px 14px;border-radius:6px;font-size:14px;font-weight:600;color:#4A5157;text-decoration:none">Comply</a>
+<a href="#" aria-current="page" style="padding:8px 14px;border-radius:6px;font-size:14px;font-weight:600;color:#14181B;background:#FFFFFF;text-decoration:none">Design</a>
+</nav>
+</div>
+<nav aria-label="Main" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;font-size:15px">
+<a href="#rules" style="color:#14181B;text-decoration:none">Rules</a>
+<a href="#tools" style="color:#14181B;text-decoration:none">Tools</a>
+<a href="#platforms" style="color:#14181B;text-decoration:none">Platforms</a>
+<a href="#" style="color:#14181B;text-decoration:none">GitHub</a>
+<a href="#" style="background:#14181B;color:#F4F2EC;padding:11px 18px;border-radius:8px;font-weight:600;text-decoration:none">Add to Claude</a>
+</nav>
+</div>
+</header>
+
+<section style="max-width:1200px;margin:0 auto;padding:88px 32px 72px;display:flex;flex-wrap:wrap;gap:56px;align-items:flex-start">
+<div style="flex:1 1 460px;min-width:0">
+<p style="margin:0 0 20px;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#0E5E4E">Truvek Design · MCP for agents</p>
+<h1 style="margin:0 0 24px;font-size:64px;line-height:1.02;letter-spacing:-0.035em;font-weight:800">Email that survives every inbox.</h1>
+<p style="margin:0 0 32px;font-size:20px;line-height:1.5;color:#3B4247;max-width:520px">Hand your agent a competitor's screenshot, a Figma frame or a brief. Truvek turns it into HTML that holds up in Outlook, Gmail, Apple Mail and dark mode, for whichever platform your CRM sends from.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px">
+<a href="#" style="background:#0E5E4E;color:#FFFFFF;padding:15px 22px;border-radius:8px;font-weight:600;font-size:16px;text-decoration:none">Add to Claude</a>
+<a href="#" style="background:#FFFFFF;color:#14181B;border:1px solid #CFC9BB;padding:14px 22px;border-radius:8px;font-weight:600;font-size:16px;text-decoration:none">View on GitHub</a>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;max-width:520px">
+<code style="display:block;background:#14181B;color:#E9E6DD;padding:12px 16px;border-radius:8px;font-size:14px">claude mcp add truvek https://truvek.io/mcp</code>
+<p style="margin:0;font-size:13px;color:#5A6166">One endpoint for Comply and Design. No account needed to try it.</p>
+</div>
+</div>
+
+<div style="flex:1 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px">
+<div style="background:#14181B;border-radius:12px;padding:20px 22px;color:#E9E6DD">
+<p style="margin:0 0 12px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#9AA3A8">what the agent wrote</p>
+<pre style="margin:0;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#E9E6DD">&lt;div style="display:flex;gap:16px"&gt;
+  &lt;svg&gt;…&lt;/svg&gt;
+  &lt;p&gt;Hi ${user.firstName}&lt;/p&gt;
+  &lt;img src="data:image/png;base64,…"&gt;
+  &lt;a href="http://localhost:3000/orders"&gt;View order&lt;/a&gt;
+&lt;/div&gt;</pre>
+</div>
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:12px;overflow:hidden">
+<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid #EAE6DC;flex-wrap:wrap;gap:8px">
+<p style="margin:0;font-weight:700;font-size:15px">design_lint</p>
+<span style="font-family:'JetBrains Mono',monospace;font-size:12px;background:#FBE3DA;color:#9A2F0E;padding:4px 10px;border-radius:999px">block · 6 errors</span>
+</div>
+<div style="display:flex;flex-direction:column">
+<div style="display:flex;gap:14px;padding:12px 20px;border-bottom:1px solid #F0EDE5;align-items:baseline;flex-wrap:wrap"><code style="font-size:12px;color:#9A2F0E;min-width:190px">css-flex-grid</code><span style="font-size:14px;color:#3B4247;flex:1 1 220px">Outlook for Windows renders with Word and collapses flexbox.</span></div>
+<div style="display:flex;gap:14px;padding:12px 20px;border-bottom:1px solid #F0EDE5;align-items:baseline;flex-wrap:wrap"><code style="font-size:12px;color:#9A2F0E;min-width:190px">inline-svg</code><span style="font-size:14px;color:#3B4247;flex:1 1 220px">Gmail and Outlook drop SVG. Export a hosted PNG.</span></div>
+<div style="display:flex;gap:14px;padding:12px 20px;border-bottom:1px solid #F0EDE5;align-items:baseline;flex-wrap:wrap"><code style="font-size:12px;color:#9A2F0E;min-width:190px">unrendered-template-literal</code><span style="font-size:14px;color:#3B4247;flex:1 1 220px">Readers will see ${user.firstName} as text.</span></div>
+<div style="display:flex;gap:14px;padding:12px 20px;border-bottom:1px solid #F0EDE5;align-items:baseline;flex-wrap:wrap"><code style="font-size:12px;color:#9A2F0E;min-width:190px">img-data-uri</code><span style="font-size:14px;color:#3B4247;flex:1 1 220px">Gmail blocks data: images and they push you toward the clip limit.</span></div>
+<div style="display:flex;gap:14px;padding:12px 20px;align-items:baseline;flex-wrap:wrap"><code style="font-size:12px;color:#9A2F0E;min-width:190px">link-relative-or-local</code><span style="font-size:14px;color:#3B4247;flex:1 1 220px">localhost works on your machine and nowhere else.</span></div>
+</div>
+</div>
+</div>
+</section>
+
+<section style="background:#FFFFFF;border-top:1px solid #DDD8CC;border-bottom:1px solid #DDD8CC">
+<div style="max-width:1200px;margin:0 auto;padding:80px 32px">
+<h2 style="margin:0 0 12px;font-size:40px;letter-spacing:-0.025em;font-weight:800">Screenshot in. Inbox-proof HTML out.</h2>
+<p style="margin:0 0 44px;font-size:18px;color:#3B4247;max-width:640px">Your agent reads the image. Truvek owns everything that breaks in inboxes. The loop runs until the lint passes, with no human in it.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+<div style="border:1px solid #DDD8CC;border-radius:12px;padding:24px;background:#F9F8F4">
+<p style="margin:0 0 14px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#0E5E4E">01 · trace</p>
+<h3 style="margin:0 0 8px;font-size:20px">Map the structure</h3>
+<p style="margin:0;font-size:15px;line-height:1.5;color:#3B4247">The agent splits the screenshot into bands: header, hero, product grid, columns, footer. Layout only. No competitor images, copy or marks.</p>
+</div>
+<div style="border:1px solid #DDD8CC;border-radius:12px;padding:24px;background:#F9F8F4">
+<p style="margin:0 0 14px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#0E5E4E">02 · re-skin</p>
+<h3 style="margin:0 0 8px;font-size:20px">Apply your brand</h3>
+<p style="margin:0;font-size:15px;line-height:1.5;color:#3B4247">design_extract_brand pulls colours, fonts and logo from your own site and sets email-safe fallbacks.</p>
+</div>
+<div style="border:1px solid #DDD8CC;border-radius:12px;padding:24px;background:#F9F8F4">
+<p style="margin:0 0 14px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#0E5E4E">03 · compile</p>
+<h3 style="margin:0 0 8px;font-size:20px">Build for every client</h3>
+<p style="margin:0;font-size:15px;line-height:1.5;color:#3B4247">Outlook VML buttons, ghost tables, columns that stack on phones, dark mode, preheader, plain-text part. Every choice comes with its reason.</p>
+</div>
+<div style="border:1px solid #DDD8CC;border-radius:12px;padding:24px;background:#F9F8F4">
+<p style="margin:0 0 14px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#0E5E4E">04 · prove</p>
+<h3 style="margin:0 0 8px;font-size:20px">Lint until it passes</h3>
+<p style="margin:0;font-size:15px;line-height:1.5;color:#3B4247">51 rules, each with a line number, the inboxes affected, why it matters and the fix. Then hand off to Comply for the legal check.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="rules" style="max-width:1200px;margin:0 auto;padding:80px 32px">
+<h2 style="margin:0 0 12px;font-size:40px;letter-spacing:-0.025em;font-weight:800">What it catches</h2>
+<p style="margin:0 0 36px;font-size:18px;color:#3B4247;max-width:640px">Tuned to the mistakes code tools make when they build a CRM. A sample of the ruleset.</p>
+<div style="overflow-x:auto;border:1px solid #DDD8CC;border-radius:12px;background:#FFFFFF">
+<table style="width:100%;min-width:720px;border-collapse:collapse;font-size:15px">
+<thead><tr style="text-align:left;background:#F9F8F4"><th style="padding:14px 20px;font-weight:600">Rule</th><th style="padding:14px 20px;font-weight:600">What breaks</th><th style="padding:14px 20px;font-weight:600">Where</th><th style="padding:14px 20px;font-weight:600">Severity</th></tr></thead>
+<tbody>
+<tr style="border-top:1px solid #EAE6DC"><td style="padding:14px 20px"><code style="font-size:13px">leaked-js-value</code></td><td style="padding:14px 20px;color:#3B4247">"Hi undefined", NaN, [object Object] in the copy</td><td style="padding:14px 20px;color:#3B4247">All inboxes</td><td style="padding:14px 20px"><span style="background:#FBE3DA;color:#9A2F0E;padding:3px 10px;border-radius:999px;font-size:13px">Blocks</span></td></tr>
+<tr style="border-top:1px solid #EAE6DC"><td style="padding:14px 20px"><code style="font-size:13px">css-flex-grid</code></td><td style="padding:14px 20px;color:#3B4247">Columns collapse into one stacked mess</td><td style="padding:14px 20px;color:#3B4247">Outlook for Windows</td><td style="padding:14px 20px"><span style="background:#FBE3DA;color:#9A2F0E;padding:3px 10px;border-radius:999px;font-size:13px">Blocks</span></td></tr>
+<tr style="border-top:1px solid #EAE6DC"><td style="padding:14px 20px"><code style="font-size:13px">gmail-clip</code></td><td style="padding:14px 20px;color:#3B4247">Footer and unsubscribe hidden past ~102 KB</td><td style="padding:14px 20px;color:#3B4247">Gmail</td><td style="padding:14px 20px"><span style="background:#FBE3DA;color:#9A2F0E;padding:3px 10px;border-radius:999px;font-size:13px">Blocks</span></td></tr>
+<tr style="border-top:1px solid #EAE6DC"><td style="padding:14px 20px"><code style="font-size:13px">missing-unsubscribe</code></td><td style="padding:14px 20px;color:#3B4247">No way out of a marketing email</td><td style="padding:14px 20px;color:#3B4247">Spam Act, Gmail, Yahoo</td><td style="padding:14px 20px"><span style="background:#FBE3DA;color:#9A2F0E;padding:3px 10px;border-radius:999px;font-size:13px">Blocks</span></td></tr>
+<tr style="border-top:1px solid #EAE6DC"><td style="padding:14px 20px"><code style="font-size:13px">merge-no-fallback</code></td><td style="padding:14px 20px;color:#3B4247">"Hi ," when the field is empty</td><td style="padding:14px 20px;color:#3B4247">Every ESP</td><td style="padding:14px 20px"><span style="background:#FBEFCF;color:#7A5300;padding:3px 10px;border-radius:999px;font-size:13px">Review</span></td></tr>
+<tr style="border-top:1px solid #EAE6DC"><td style="padding:14px 20px"><code style="font-size:13px">low-contrast</code></td><td style="padding:14px 20px;color:#3B4247">Grey footers and brand buttons below WCAG AA</td><td style="padding:14px 20px;color:#3B4247">All readers</td><td style="padding:14px 20px"><span style="background:#FBEFCF;color:#7A5300;padding:3px 10px;border-radius:999px;font-size:13px">Review</span></td></tr>
+<tr style="border-top:1px solid #EAE6DC"><td style="padding:14px 20px"><code style="font-size:13px">no-dark-mode-styles</code></td><td style="padding:14px 20px;color:#3B4247">Dark text on dark backgrounds after auto-inversion</td><td style="padding:14px 20px;color:#3B4247">Apple Mail, Outlook apps</td><td style="padding:14px 20px"><span style="background:#E4EEEA;color:#0A4236;padding:3px 10px;border-radius:999px;font-size:13px">Info</span></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section id="platforms" style="background:#14181B;color:#E9E6DD">
+<div style="max-width:1200px;margin:0 auto;padding:80px 32px">
+<h2 style="margin:0 0 12px;font-size:40px;letter-spacing:-0.025em;font-weight:800;color:#FFFFFF">Right syntax for where you send from</h2>
+<p style="margin:0 0 40px;font-size:18px;color:#B9C0C4;max-width:640px">Personalisation and unsubscribe tags written for each platform, so agents never hand-write AMPscript or Liquid.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">
+<div style="border:1px solid #2B3236;border-radius:12px;padding:20px"><p style="margin:0 0 6px;font-weight:700;color:#FFFFFF">Your own app</p><p style="margin:0 0 14px;font-size:14px;color:#9AA3A8">Resend, SES, Postmark, Nodemailer</p><code style="font-size:13px;color:#8FD3BF">render({ first_name, unsubscribe_url })</code></div>
+<div style="border:1px solid #2B3236;border-radius:12px;padding:20px"><p style="margin:0 0 6px;font-weight:700;color:#FFFFFF">SendGrid, Mailgun</p><p style="margin:0 0 14px;font-size:14px;color:#9AA3A8">Handlebars</p><code style="font-size:13px;color:#8FD3BF">{{hb}}</code></div>
+<div style="border:1px solid #2B3236;border-radius:12px;padding:20px"><p style="margin:0 0 6px;font-weight:700;color:#FFFFFF">Salesforce Marketing Cloud</p><p style="margin:0 0 14px;font-size:14px;color:#9AA3A8">AMPscript</p><code style="font-size:13px;color:#8FD3BF">%%unsub_center_url%%</code></div>
+<div style="border:1px solid #2B3236;border-radius:12px;padding:20px"><p style="margin:0 0 6px;font-weight:700;color:#FFFFFF">Braze</p><p style="margin:0 0 14px;font-size:14px;color:#9AA3A8">Liquid</p><code style="font-size:13px;color:#8FD3BF">{{braze}}</code></div>
+<div style="border:1px solid #2B3236;border-radius:12px;padding:20px"><p style="margin:0 0 6px;font-weight:700;color:#FFFFFF">Klaviyo</p><p style="margin:0 0 14px;font-size:14px;color:#9AA3A8">Django-style tags</p><code style="font-size:13px;color:#8FD3BF">{% unsubscribe_link %}</code></div>
+<div style="border:1px solid #2B3236;border-radius:12px;padding:20px"><p style="margin:0 0 6px;font-weight:700;color:#FFFFFF">Shopify Email</p><p style="margin:0 0 14px;font-size:14px;color:#9AA3A8">Liquid</p><code style="font-size:13px;color:#8FD3BF">{{shopify}}</code></div>
+</div>
+</div>
+</section>
+
+<section id="tools" style="max-width:1200px;margin:0 auto;padding:80px 32px;display:flex;flex-wrap:wrap;gap:48px">
+<div style="flex:1 1 340px;min-width:0">
+<h2 style="margin:0 0 12px;font-size:40px;letter-spacing:-0.025em;font-weight:800">Eight tools. One loop.</h2>
+<p style="margin:0 0 24px;font-size:18px;line-height:1.5;color:#3B4247">Every response is structured for a model to act on: rule ids, lines, reasons, fixes and the next tool to call. Same input, same output, every time.</p>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#3B4247">Sending from your own code? deliver_send_requirements returns List-Unsubscribe headers, a one-click unsubscribe endpoint and send code for your provider.</p>
+</div>
+<div style="flex:1.4 1 520px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:10px;padding:16px"><code style="font-size:13px;font-weight:500">design_get_guide</code><p style="margin:6px 0 0;font-size:14px;color:#4A5157">How to trace a screenshot, Outlook, Gmail, dark mode</p></div>
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:10px;padding:16px"><code style="font-size:13px;font-weight:500">design_get_schema</code><p style="margin:6px 0 0;font-size:14px;color:#4A5157">Layout schema, modules and a worked example</p></div>
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:10px;padding:16px"><code style="font-size:13px;font-weight:500">design_extract_brand</code><p style="margin:6px 0 0;font-size:14px;color:#4A5157">Colours, fonts and logo from your own site</p></div>
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:10px;padding:16px"><code style="font-size:13px;font-weight:500">design_compile</code><p style="margin:6px 0 0;font-size:14px;color:#4A5157">Layout to HTML, plain text and render()</p></div>
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:10px;padding:16px"><code style="font-size:13px;font-weight:500">design_lint</code><p style="margin:6px 0 0;font-size:14px;color:#4A5157">51 explained rules for any email HTML</p></div>
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:10px;padding:16px"><code style="font-size:13px;font-weight:500">design_autofix</code><p style="margin:6px 0 0;font-size:14px;color:#4A5157">Safe mechanical fixes, the rest flagged</p></div>
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:10px;padding:16px"><code style="font-size:13px;font-weight:500">design_explain_rule</code><p style="margin:6px 0 0;font-size:14px;color:#4A5157">Full reasoning and examples per rule</p></div>
+<div style="background:#FFFFFF;border:1px solid #DDD8CC;border-radius:10px;padding:16px"><code style="font-size:13px;font-weight:500">deliver_send_requirements</code><p style="margin:6px 0 0;font-size:14px;color:#4A5157">Headers, unsubscribe endpoint, send code</p></div>
+</div>
+</section>
+
+<section style="max-width:1200px;margin:0 auto;padding:0 32px 88px">
+<div style="background:#E4EEEA;border-radius:16px;padding:48px;display:flex;flex-wrap:wrap;gap:32px;align-items:center;justify-content:space-between">
+<div style="flex:1 1 420px;min-width:0">
+<p style="margin:0 0 10px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#0A4236">The Truvek suite</p>
+<h2 style="margin:0 0 12px;font-size:34px;letter-spacing:-0.02em;font-weight:800">Design builds it. Comply clears it.</h2>
+<p style="margin:0;font-size:17px;line-height:1.5;color:#2E3A36">One endpoint. Design makes the email render. Comply checks it against the Spam Act, CAN-SPAM, TCPA, CASL and GDPR before it goes.</p>
+</div>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<a href="#" style="background:#0E5E4E;color:#FFFFFF;padding:15px 22px;border-radius:8px;font-weight:600;text-decoration:none">Add to Claude</a>
+<a href="#" style="background:#FFFFFF;color:#14181B;padding:15px 22px;border-radius:8px;font-weight:600;text-decoration:none;border:1px solid #B9CFC6">See Comply</a>
+</div>
+</div>
+</section>
+
+<footer style="border-top:1px solid #DDD8CC">
+<div style="max-width:1200px;margin:0 auto;padding:28px 32px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;font-size:14px;color:#5A6166">
+<span>truvek · checks before you send</span>
+<span style="display:flex;gap:20px;flex-wrap:wrap"><a href="#">GitHub</a><a href="#">MCP endpoint</a><a href="#">Comply</a><span>Not legal advice.</span></span>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+hb: '{{#if first_name}}…{{else}}there{{/if}}',
+braze: '{{${set_user_to_unsubscribed_url}}}',
+shopify: '{{ unsubscribe_link }}'
+};
+}
+}
+</script>
+</body>
+</html>
