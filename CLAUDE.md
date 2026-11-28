@@ -19,7 +19,7 @@ Agent-first MCP server. Agents describe email as a typed layout; we compile inbo
 
 ## Relationship to Truvek Comply (decided 28 Nov 2026)
 Design and Comply stay separate services. Do not port or merge code between them: Comply is Python, Design is TypeScript.
-- Comply: https://truvek.io/mcp (repo Truckling/sendcheck). Design: https://design.truvek.io/mcp (this repo).
+- Comply: https://truvek.io/mcp (repo Truckling/truvek-comply). Design: https://design.truvek.io/mcp (this repo).
 - The suite joins up in the website, the docs and `next_step`: after `design_compile` or `design_lint` passes for a marketing email, `next_step` points to Comply's `check_message`.
 - Match Comply's auth model. Both run open with per-IP rate limits today; if Comply adds keys, Design uses the same scheme.
 
