@@ -1,0 +1,50 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import type { Server } from "node:http";
+
+// Open mode with a small limit so the test can reach it quickly.
+process.env.TRUVEK_API_KEYS = "";
+process.env.RATE_LIMIT_PER_MIN = "3";
+process.env.TRUST_PROXY = "false";
+
+let server: Server;
+let base = "";
+
+beforeAll(async () => {
+  const { app } = await import("../src/http.js");
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, () => resolve());
+  });
+  const addr = server.address();
+  base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
+});
+afterAll(() => server?.close());
+
+const mcpHeaders = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+const listTools = (extra: Record<string, string> = {}) =>
+  fetch(`${base}/mcp`, { method: "POST", headers: { ...mcpHeaders, ...extra }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+
+describe("remote endpoint", () => {
+  it("serves /healthz", async () => {
+    const res = await fetch(`${base}/healthz`);
+    expect(res.status).toBe(200);
+    expect((await res.json()).ok).toBe(true);
+  });
+
+  it("lists all eight tools over Streamable HTTP", async () => {
+    const res = await listTools();
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    for (const name of ["design_get_guide", "design_get_schema", "design_extract_brand", "design_compile", "design_lint", "design_autofix", "design_explain_rule", "deliver_send_requirements"]) {
+      expect(text).toContain(`"${name}"`);
+    }
+  });
+
+  it("rate limits by IP, and made-up bearer tokens do not get a fresh bucket", async () => {
+    // One request was used above. Two more fill the limit of 3.
+    await listTools();
+    await listTools();
+    const faked = await listTools({ authorization: `Bearer made-up-${Math.random()}` });
+    expect(faked.status).toBe(429);
+    expect((await faked.json()).retry_after_seconds).toBeGreaterThan(0);
+  });
+});
