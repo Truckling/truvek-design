@@ -180,8 +180,8 @@ export function analyseBrand(html: string, pageUrl: string, css: string, evidenc
   for (const m of css.matchAll(/([^{}]*)\{[^{}]*?font-family\s*:\s*([^;}{]+)/gi)) {
     const selector = m[1].trim().toLowerCase();
     const f = m[2].trim().replace(/!important/, "").trim();
-    if (/var\(/.test(f) || MONO.test(f) || /(code|pre|kbd|samp)/.test(selector)) continue;
-    const weight = /(^|[\s,])(html|body|:root)/.test(selector) ? 10 : /(^|[\s,])h[1-3]/.test(selector) ? 3 : 1;
+    if (/var\(/.test(f) || MONO.test(f) || /\b(code|pre|kbd|samp)\b/.test(selector)) continue;
+    const weight = /(^|[\s,])(html|body|:root)\b/.test(selector) ? 10 : /(^|[\s,])h[1-3]\b/.test(selector) ? 3 : 1;
     fontScores.set(f, (fontScores.get(f) ?? 0) + weight);
   }
   for (const el of $("[style]").toArray()) {
