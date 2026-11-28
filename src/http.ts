@@ -71,13 +71,15 @@ app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "no-referrer");
   next();
 });
+// Every path is rate limited per IP (or per valid key), before the body is parsed.
+app.use(rateLimit);
 app.use(express.json({ limit: "2mb" }));
 
 app.get("/healthz", (_req, res) => {
   res.json({ ok: true, name: "truvek-design", version: VERSION });
 });
 
-app.post("/mcp", rateLimit, auth, async (req, res) => {
+app.post("/mcp", auth, async (req, res) => {
   const server = createServer();
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {

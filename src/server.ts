@@ -7,7 +7,7 @@ import { compile } from "./compile.js";
 import { PROVIDERS, sendRequirements } from "./deliver.js";
 import { DIALECT_SPECS } from "./dialects.js";
 import { GUIDE_TOPICS, GUIDES } from "./knowledge.js";
-import { lint } from "./lint/index.js";
+import { lint, type Finding, type LintReport } from "./lint/index.js";
 import { RULES, RULESET_VERSION } from "./lint/rules.js";
 import { DIALECTS, LayoutSchema } from "./schema.js";
 
@@ -27,15 +27,44 @@ const MODULE_CATALOGUE = [
   { type: "footer", use_when: "Required for marketing: sender name, address, reason, unsubscribe, preferences." },
 ];
 
-const ok = (data: unknown, text?: string) => ({
-  content: [{ type: "text" as const, text: text ?? JSON.stringify(data, null, 2) }],
-  structuredContent: data as Record<string, unknown>,
+/**
+ * Every Truvek tool (Design and Comply) returns the same envelope first:
+ *   verdict    pass, review or block for checks; info for reference tools
+ *   findings   [{ rule, title, scope, line, fix, ...detail }]
+ *   next_tool  the tool to call next, or null at the end of the loop
+ * A next tool on another Truvek server comes with next_tool_server (its MCP URL).
+ * The combined endpoint (https://truvek.io/mcp) rewrites these to its own names.
+ */
+export const COMPLY_MCP = "https://truvek.io/comply/mcp";
+type Verdict = "pass" | "review" | "block" | "info";
+type Next = { tool: string | null; server?: string };
+
+const envelope = (verdict: Verdict, findings: unknown[], next: Next, data: Record<string, unknown> = {}) => {
+  const { findings: _drop, ...rest } = data;
+  return { verdict, findings, next_tool: next.tool, ...(next.server ? { next_tool_server: next.server } : {}), ...rest };
+};
+
+const ok = (verdict: Verdict, findings: unknown[], next: Next, data: Record<string, unknown> = {}) => {
+  const body = envelope(verdict, findings, next, data);
+  return { content: [{ type: "text" as const, text: JSON.stringify(body, null, 2) }], structuredContent: body };
+};
+
+const fail = (message: string, details: unknown, next: Next = { tool: null }) => ({
+  isError: true,
+  content: [{ type: "text" as const, text: JSON.stringify({ ...envelope("info", [], next), error: message, details }, null, 2) }],
 });
 
-const fail = (message: string, details?: unknown) => ({
-  isError: true,
-  content: [{ type: "text" as const, text: JSON.stringify({ error: message, details }, null, 2) }],
-});
+/** Standard finding fields first (scope is the rule's category, line the first evidence line), then the detail. */
+export const standardFindings = (findings: Finding[]) =>
+  findings.map(({ rule, title, fix, ...detail }) => ({ rule, title, scope: detail.category, line: detail.evidence?.[0]?.line ?? null, fix, ...detail }));
+
+export const verdictOf = (report: LintReport): Verdict => (report.counts.error ? "block" : report.counts.warning ? "review" : "pass");
+
+/** Same order as the lint report's next_step prose: autofix, fix by hand, then Comply, then sending. */
+export function nextAfterLint(report: LintReport, kind: "marketing" | "transactional", fixTool = "design_lint"): Next {
+  if (!report.pass) return { tool: report.findings.some((f) => f.autofixable && f.severity === "error") ? "design_autofix" : fixTool };
+  return kind === "marketing" ? { tool: "check_message", server: COMPLY_MCP } : { tool: "deliver_send_requirements" };
+}
 
 function zodIssues(e: ZodError) {
   return e.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
@@ -60,7 +89,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       inputSchema: { topic: z.enum(GUIDE_TOPICS as [string, ...string[]]) },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ topic }) => ok({ topic, guide: GUIDES[topic] }, GUIDES[topic]),
+    async ({ topic }) => ok("info", [], { tool: topic === "sending-from-your-app" ? "deliver_send_requirements" : "design_get_schema" }, { topic, guide: GUIDES[topic] }),
   );
 
   server.registerTool(
@@ -73,7 +102,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
     async () =>
-      ok({
+      ok("info", [], { tool: "design_compile" }, {
         layout_json_schema: zodToJsonSchema(LayoutSchema, { name: "TruvekLayout", $refStrategy: "none" }),
         modules: MODULE_CATALOGUE,
         dialects: Object.values(DIALECT_SPECS).map((d) => ({ id: d.id, label: d.label, platforms: d.platforms })),
@@ -101,9 +130,9 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
     },
     async ({ url }) => {
       try {
-        return ok(await extractBrand(url));
+        return ok("info", [], { tool: "design_compile" }, { ...(await extractBrand(url)) });
       } catch (e) {
-        return fail(`Could not extract brand: ${(e as Error).message}`, { hint: "Ask the user for their primary colour, logo URL and font instead." });
+        return fail(`Could not extract brand: ${(e as Error).message}`, { hint: "Ask the user for their primary colour, logo URL and font instead." }, { tool: "design_compile" });
       }
     },
   );
@@ -127,12 +156,12 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
         const r = compile(layout as never, dialect);
         const kind = (layout as { meta?: { kind?: "marketing" | "transactional" } }).meta?.kind ?? "marketing";
         const report = lint(r.html, { stage: "template", kind, verbosity });
-        const comply = kind === "marketing" ? "Then run Truvek Comply's check_message tool (MCP server https://truvek.io/mcp, or POST https://truvek.io/check) on the subject and plain text with the audience's consent status. " : "";
+        const comply = kind === "marketing" ? "Then run Truvek Comply's check_message tool (https://truvek.io/comply/mcp, comply_check_message on https://truvek.io/mcp, or POST https://truvek.io/check) on the subject and plain text with the audience's consent status. " : "";
         const out = {
           ...r,
           html: include_html ? r.html : undefined,
           render_module: include_html ? r.render_module : r.render_module ? "(omitted: include_html=false)" : undefined,
-          lint: report,
+          lint: { ...report, findings: undefined, findings_note: "Findings are in the top-level findings list." },
           dialect_verified: DIALECT_SPECS[dialect].verified,
           next_step: report.pass
             ? r.warnings.length
@@ -142,12 +171,12 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
                 : `Paste the HTML into the ESP as a custom HTML template and send a test to a seed list. ${comply}`.trim()
             : "Fix the lint errors in the layout and compile again.",
         };
-        return ok(out);
+        return ok(verdictOf(report), standardFindings(report.findings), nextAfterLint(report, kind, "design_compile"), out);
       } catch (e) {
         if (e instanceof ZodError) {
-          return fail("Layout does not match the schema.", { issues: zodIssues(e), hint: "Call design_get_schema for the exact shape." });
+          return fail("Layout does not match the schema.", { issues: zodIssues(e), hint: "Call design_get_schema for the exact shape." }, { tool: "design_get_schema" });
         }
-        return fail((e as Error).message);
+        return fail((e as Error).message, undefined, { tool: "design_get_schema" });
       }
     },
   );
@@ -165,7 +194,10 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ html, stage, kind, verbosity }) => ok(lint(html, { stage, kind, verbosity })),
+    async ({ html, stage, kind, verbosity }) => {
+      const report = lint(html, { stage, kind, verbosity });
+      return ok(verdictOf(report), standardFindings(report.findings), nextAfterLint(report, kind), { ...report });
+    },
   );
 
   server.registerTool(
@@ -182,7 +214,10 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ html, lang, title, kind }) => ok(autofix(html, { lang, title, kind, verbosity: "compact" })),
+    async ({ html, lang, title, kind }) => {
+      const r = autofix(html, { lang, title, kind, verbosity: "compact" });
+      return ok(verdictOf(r.remaining), standardFindings(r.remaining.findings), { tool: "design_lint" }, { ...r, remaining: { ...r.remaining, findings: undefined } });
+    },
   );
 
   server.registerTool(
@@ -195,13 +230,15 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
     },
     async ({ rule_id }) => {
       if (!rule_id) {
-        return ok({
+        return ok("info", [], { tool: "design_lint" }, {
           ruleset_version: RULESET_VERSION,
           rules: Object.values(RULES).map((r) => ({ id: r.id, title: r.title, severity: r.severity, category: r.category })),
         });
       }
       const r = RULES[rule_id];
-      return r ? ok({ ruleset_version: RULESET_VERSION, ...r }) : fail(`Unknown rule "${rule_id}".`, { known: Object.keys(RULES) });
+      return r
+        ? ok("info", [], { tool: "design_lint" }, { ruleset_version: RULESET_VERSION, ...r })
+        : fail(`Unknown rule "${rule_id}". Call design_explain_rule with no rule_id to list them.`, { known: Object.keys(RULES) }, { tool: "design_explain_rule" });
     },
   );
 
@@ -217,7 +254,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ provider, kind }) => ok(sendRequirements(provider, kind)),
+    async ({ provider, kind }) => ok("info", [], { tool: null }, { ...sendRequirements(provider, kind) }),
   );
 
   return server;

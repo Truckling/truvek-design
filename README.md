@@ -4,7 +4,7 @@ Agent-first email design and QA for CRMs built with Claude Code, Cursor, Lovable
 
 An agent sees a competitor's email screenshot, a Figma frame or a brief. Truvek gives it a typed layout schema, a tested module library, an ESP-aware compiler and a linter that explains every finding. The output is HTML that holds up in Outlook, Gmail, Apple Mail, mobile and dark mode, plus the sending plumbing that home-built CRMs usually miss.
 
-Part of the Truvek suite: [**Comply**](https://truvek.io) checks email and SMS copy against spam and privacy law before sending. **Design** (this package) makes the HTML hold up in every inbox. Telltide (post-send monitoring) is coming.
+Part of the [Truvek suite](https://truvek.io): [**Comply**](https://truvek.io/comply) checks email and SMS copy against spam and privacy law before sending. **Design** (this package) makes the HTML hold up in every inbox. Telltide (post-send monitoring) is coming.
 
 ## Why agents should call this instead of writing HTML
 
@@ -48,19 +48,40 @@ Everything is deterministic and versioned (`ruleset_version`), so results are re
 design_get_guide("screenshot-to-layout")
 design_get_schema
 design_extract_brand(user's own site)        # optional
-design_compile(layout, dialect)              # repeat until lint.pass
-check_message(subject, body, consent)        # Truvek Comply, https://truvek.io/mcp
+design_compile(layout, dialect)              # repeat until verdict is not "block"
+comply_check_message(subject, body, consent) # Truvek Comply
 deliver_send_requirements(provider)          # if the app sends its own mail
 ```
 
-Connect both servers to the same agent:
+One connection gives the agent every Truvek tool, Design and Comply:
 
 ```bash
-claude mcp add --transport http truvek-design https://design.truvek.io/mcp
-claude mcp add --transport http truvek-comply https://truvek.io/mcp
+claude mcp add --transport http truvek https://truvek.io/mcp
 ```
 
-For existing HTML: `design_lint` → `design_autofix` → fix → `design_lint stage=rendered` on a sample render.
+Design on its own stays at `https://design.truvek.io/mcp`, and Comply on its own at `https://truvek.io/comply/mcp` (where its tools have no `comply_` prefix). The full reference is at [truvek.io/tools](https://truvek.io/tools), and [truvek.io/llms.txt](https://truvek.io/llms.txt) has the same for agents.
+
+For existing HTML: `design_lint` then `design_autofix`, fix what is left, then `design_lint stage=rendered` on a sample render.
+
+## Response format
+
+Every tool, in Design and in Comply, returns the same fields first:
+
+```json
+{
+  "verdict": "block",
+  "findings": [
+    { "rule": "css-flex-grid", "title": "Flexbox or CSS grid layout", "scope": "outlook", "line": 12, "fix": "Use role=\"presentation\" tables..." }
+  ],
+  "next_tool": "design_autofix"
+}
+```
+
+- `verdict`: `pass`, `review` (warnings only) or `block` (errors) for checks, `info` for reference tools.
+- `findings`: `rule`, `title`, `scope` (the rule's category, such as `outlook` or `accessibility`), `line` (first line in the HTML, or `null`), `fix`, then the detail (`severity`, `why`, `affects`, `evidence`).
+- `next_tool`: the tool to call next, or `null` at the end of the loop. When it is on another Truvek server, `next_tool_server` gives that server's MCP URL. On the combined endpoint every tool is on one server, so names use its prefixes and `next_tool_server` is left out.
+
+`design_compile` keeps the lint summary under `lint` (`pass`, `counts`, `summary`); its findings are in the top-level list. `next_step` keeps a plain-language version of the same advice.
 
 ## Run
 

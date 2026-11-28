@@ -39,12 +39,12 @@ describe("remote endpoint", () => {
     }
   });
 
-  it("rate limits by IP, and made-up bearer tokens do not get a fresh bucket", async () => {
-    // One request was used above. Two more fill the limit of 3.
-    await listTools();
+  it("rate limits every path by IP, and made-up bearer tokens do not get a fresh bucket", async () => {
+    // /healthz and one tools/list were used above, which fills 2 of the limit of 3.
     await listTools();
     const faked = await listTools({ authorization: `Bearer made-up-${Math.random()}` });
     expect(faked.status).toBe(429);
     expect((await faked.json()).retry_after_seconds).toBeGreaterThan(0);
+    expect((await fetch(`${base}/healthz`)).status).toBe(429);
   });
 });
