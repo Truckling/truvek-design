@@ -126,6 +126,39 @@ describe("lint on AI-generated email", () => {
   });
 });
 
+describe("false positives seen in real sent email", () => {
+  const rules = (body: string, head = "") =>
+    lint(`<!DOCTYPE html><html lang="en"><head>${head}</head><body>${body}<p>Acme Pty Ltd, 1 George Street, Brisbane QLD 4000</p></body></html>`, { stage: "rendered", kind: "marketing" }).findings.map((f) => f.rule);
+
+  it("accepts an unsubscribe link whose sentence carries the word", () => {
+    expect(rules('<p>Click <a href="https://x.example/u/1">here</a> to unsubscribe.</p>')).not.toContain("missing-unsubscribe");
+    expect(rules('<p><a href="https://x.example/p/1">Update your preferences</a></p>')).not.toContain("missing-unsubscribe");
+    expect(rules('<p><a href="https://x.example/p/1">Update your\n   preferences</a></p>')).not.toContain("missing-unsubscribe");
+    expect(rules(`<table><tr><td>${"Terms and conditions apply. ".repeat(20)}<a href="https://x.example/p/1">Click here</a> to unsubscribe.</td></tr></table>`)).not.toContain("missing-unsubscribe");
+    expect(rules('<a href="https://x.example/u/1"><img src="https://x.example/u.png" alt="Unsubscribe" width="80" height="24"></a>')).not.toContain("missing-unsubscribe");
+  });
+  it("still flags an email with no unsubscribe at all", () => {
+    expect(rules('<p><a href="https://x.example/shop">Shop now</a></p>')).toContain("missing-unsubscribe");
+  });
+  it("allows JSON-LD but still flags real scripts", () => {
+    const ld = '<script type="application/ld+json">{"@context":"http://schema.org"}</script>';
+    expect(rules("<p>Hi</p>", ld)).not.toContain("script-tag");
+    expect(rules("<p>Hi</p>", "<script>alert(1)</script>")).toContain("script-tag");
+    expect(autofix(`<html><head>${ld}<script>x()</script></head><body></body></html>`).html).toContain("application/ld+json");
+  });
+  it("ignores empty hidden positioned blocks but flags positioned content", () => {
+    expect(rules('<div style="position:absolute;left:-9999px;top:-9999px"><img src="https://x.example/t.gif" width="1" height="1" alt=""></div>')).not.toContain("css-position");
+    expect(rules('<div style="position:absolute;top:0">50% off</div>')).toContain("css-position");
+  });
+  it("allows web font stylesheets but flags other linked CSS", () => {
+    expect(rules("<p>Hi</p>", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato">')).not.toContain("external-stylesheet");
+    expect(rules("<p>Hi</p>", '<link rel="stylesheet" href="https://cdn.example.com/email.css">')).toContain("external-stylesheet");
+    expect(rules("<p>Hi</p>", '<link rel="stylesheet" href="https://cdn.example.com/ea/fonts/stylesheet.css">')).not.toContain("external-stylesheet");
+    expect(rules("<p>Hi</p>", '<link rel="stylesheet" href="http://cdn.example.com/fonts/x.css">')).toContain("external-stylesheet");
+    expect(rules("<p>Hi</p>", '<link rel="stylesheet" href="https://cdn.example.com/styles/main.css?fonts/x">')).toContain("external-stylesheet");
+  });
+});
+
 describe("autofix", () => {
   it("fixes mechanical issues and reports the rest", () => {
     const r = autofix(novice, { lang: "en-AU", title: "Welcome" });

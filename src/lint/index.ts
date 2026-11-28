@@ -58,6 +58,21 @@ function lineAt(raw: string, offset: number) {
   return n;
 }
 
+const UNSUB_WORDS = /unsubscribe|opt[\s-]?out|(manage|update|change)\s+(your\s+)?((email|subscription|communication)s?\s+)?preferences/i;
+// Font hosts, or a self-hosted font stylesheet (a /fonts/, __fonts__ or /typography/ path, or a font host name).
+const FONT_CSS = /^https:\/\/((fonts\.googleapis\.com|use\.typekit\.net|fonts\.bunny\.net|fast\.fonts\.net|cloud\.typography\.com)\/|font[\w-]*\.[^/]+\/|[^?#]*\/_*(fonts?|typography)_*\/)/i;
+
+// No visible text and no image bigger than a 1px tracking pixel.
+function isEmptyBlock($: cheerio.CheerioAPI, el: AnyNode) {
+  const node = $(el);
+  if (node.text().trim()) return false;
+  return node.find("img").toArray().every((img) => {
+    const w = Number($(img).attr("width") ?? "0");
+    const h = Number($(img).attr("height") ?? "0");
+    return w <= 1 && h <= 1 && !!($(img).attr("width") || $(img).attr("height"));
+  });
+}
+
 function snippetOf(s: string, max = 140) {
   const one = s.replace(/\s+/g, " ").trim();
   return one.length > max ? one.slice(0, max) + "…" : one;
@@ -184,11 +199,16 @@ export function lint(raw: string, opts: LintOptions = {}): LintReport {
   if (!/prefers-color-scheme/.test(raw) && !$('meta[name="color-scheme"]').length) c.add("no-dark-mode-styles", "No dark mode styles or color-scheme declaration.");
 
   // ---------- unsupported elements ----------
-  $("script").each((_, el) => c.add("script-tag", "Script tags are stripped and raise spam scores.", loc(el)));
+  // JSON-LD (Gmail's schema.org markup for actions and promotions) is data, not code, so it is allowed.
+  $("script").not('[type="application/ld+json" i]').each((_, el) => c.add("script-tag", "Script tags are stripped and raise spam scores.", loc(el)));
   $("form, input, select, textarea, button").each((_, el) => c.add("form-element", `<${(el as Element).tagName}> does nothing in most inboxes.`, loc(el)));
   $("iframe, video, audio, object, embed").each((_, el) => c.add("embedded-media", `<${(el as Element).tagName}> is stripped by most clients.`, loc(el)));
   $("svg").each((_, el) => c.add("inline-svg", "Inline SVG will not render in Gmail or Outlook.", loc(el)));
-  $('link[rel="stylesheet" i]').each((_, el) => c.add("external-stylesheet", "Linked stylesheet is ignored by Gmail and Outlook.", loc(el)));
+  // Web font stylesheets are a progressive enhancement (Apple Mail loads them, others fall back);
+  // webfont-no-fallback covers the risk. Any other linked stylesheet loses styles.
+  $('link[rel="stylesheet" i]').each((_, el) => {
+    if (!FONT_CSS.test($(el).attr("href") ?? "")) c.add("external-stylesheet", "Linked stylesheet is ignored by Gmail and Outlook.", loc(el));
+  });
 
   // ---------- codegen leftovers ----------
   const bodyClone = $("body").clone();
@@ -231,7 +251,8 @@ export function lint(raw: string, opts: LintOptions = {}): LintReport {
     const st = parseStyle($(el).attr("style"));
     const ev = () => loc(el);
     if (/^(inline-)?(flex|grid)$/i.test(st.display ?? "")) c.add("css-flex-grid", `display:${st.display} is ignored by Outlook.`, ev());
-    if (/^(absolute|fixed|sticky)$/i.test(st.position ?? "")) c.add("css-position", `position:${st.position} is stripped.`, ev());
+    // Empty hidden blocks (tracking, preheader spacers) are harmless when the position is stripped.
+    if (/^(absolute|fixed|sticky)$/i.test(st.position ?? "") && st.display !== "none" && !isEmptyBlock($, el)) c.add("css-position", `position:${st.position} is stripped.`, ev());
     if (Object.values(st).some((v) => /var\(--/.test(v))) c.add("css-variables", "CSS variable used in inline style.", ev());
     if (Object.values(st).some((v) => /\d(rem|vw|vh)\b|calc\(/.test(v))) c.add("css-modern-units", "rem/vw/vh/calc() in inline style.", ev());
     if ((st["background-image"] || /url\(/.test(st.background ?? "")) && !/v:(rect|fill)/.test(raw)) c.add("css-background-image", "CSS background image with no VML fallback.", ev());
@@ -301,7 +322,13 @@ export function lint(raw: string, opts: LintOptions = {}): LintReport {
     const a = $(el);
     const href = (a.attr("href") ?? "").trim();
     const text = a.text().trim();
-    if (/unsubscribe|opt[\s-]?out|manage (your )?(email )?preferences/i.test(text) || /unsub|opt-?out|unsubscribe_link|set_user_to_unsubscribed_url|unsubscribe_url/i.test(href)) unsubFound = true;
+    // The link itself, an image inside it ("Unsubscribe" button), or the short sentence around it
+    // ("Click here to unsubscribe") all count as an unsubscribe link.
+    const label = [text, a.attr("title") ?? "", a.attr("aria-label") ?? "", ...a.find("img").toArray().map((i) => $(i).attr("alt") ?? "")].join(" ");
+    const block = a.closest("p, td, li, div").first().text().replace(/\s+/g, " ");
+    const at = Math.max(0, block.indexOf(text.replace(/\s+/g, " ")));
+    const context = block.slice(Math.max(0, at - 120), at + text.length + 120);
+    if (UNSUB_WORDS.test(label) || /unsub|opt-?out|unsubscribe_link|set_user_to_unsubscribed_url|unsubscribe_url/i.test(href) || UNSUB_WORDS.test(context)) unsubFound = true;
     if (/\{%\s*unsubscribe\s*(%|')/.test(href)) c.add("klaviyo-unsubscribe-in-href", "{% unsubscribe %} inside href.", loc(el));
     if (!href || href === "#" || /^javascript:/i.test(href)) {
       c.add("link-empty", `Link "${snippetOf(text, 40)}" has href="${href}".`, loc(el));

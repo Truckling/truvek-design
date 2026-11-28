@@ -23,7 +23,7 @@ export function autofix(input: string, opts: LintOptions & { lang?: string; titl
   const hadDoctype = /^\s*<!doctype html/i.test(input);
   const $ = cheerio.load(input);
 
-  $("script").each((_, el) => {
+  $("script").not('[type="application/ld+json" i]').each((_, el) => {
     $(el).remove();
     note("script-tag", "Removed <script> element.");
   });
