@@ -23,6 +23,26 @@ const mcpHeaders = { "content-type": "application/json", accept: "application/js
 const listTools = (extra: Record<string, string> = {}) =>
   fetch(`${base}/mcp`, { method: "POST", headers: { ...mcpHeaders, ...extra }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
 
+describe("client IP behind Railway's edge", () => {
+  const req = (headers: Record<string, string>, remote = "100.64.0.3") => ({
+    header: (n: string) => headers[n.toLowerCase()],
+    socket: { remoteAddress: remote },
+  }) as never;
+
+  it("keys on X-Real-IP, not the changing edge address in X-Forwarded-For", async () => {
+    const { clientIp } = await import("../src/http.js");
+    const a = clientIp(req({ "x-real-ip": "5.5.5.5", "x-forwarded-for": "5.5.5.5, 152.233.0.97" }), true);
+    const b = clientIp(req({ "x-real-ip": "5.5.5.5", "x-forwarded-for": "5.5.5.5, 152.233.0.98" }, "100.64.0.4"), true);
+    expect(a).toBe("5.5.5.5");
+    expect(b).toBe(a);
+  });
+
+  it("ignores forwarding headers when not behind a trusted proxy", async () => {
+    const { clientIp } = await import("../src/http.js");
+    expect(clientIp(req({ "x-real-ip": "1.1.1.1" }, "4.4.4.4"), false)).toBe("4.4.4.4");
+  });
+});
+
 describe("remote endpoint", () => {
   it("serves /healthz", async () => {
     const res = await fetch(`${base}/healthz`);
