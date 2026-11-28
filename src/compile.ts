@@ -36,6 +36,7 @@ u+#body a{color:inherit;text-decoration:none;font-size:inherit;font-family:inher
 .tv-container{width:100%!important;}
 .tv-col{max-width:100%!important;}
 .tv-img{width:100%!important;height:auto!important;}
+.tv-fill{max-width:100%!important;}
 .tv-btn-full{display:block!important;}
 }
 @media (prefers-color-scheme:dark){

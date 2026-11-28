@@ -51,8 +51,18 @@ function resolveSrc(ctx: Ctx, src: string): string {
   return safeUrl(src, ctx.reg);
 }
 
-export function image(ctx: Ctx, img: Image, maxWidth: number, extraStyle = "") {
+export function image(ctx: Ctx, img: Image, maxWidth: number, extraStyle = "", inColumn = false) {
   const w = Math.min(img.width, maxWidth);
+  // An image that fills its column on desktop should fill the stacked column on mobile too.
+  const fill = inColumn && w >= maxWidth;
+  if (fill) {
+    decide(
+      ctx,
+      "column-image-fill",
+      "Images that fill a column get the tv-fill class, which lifts their max-width on mobile.",
+      "Columns stack to full width on phones, but the inline max-width (needed so Outlook keeps the desktop size) would leave the image at its desktop column width, sitting to one side. Smaller images, like icons, keep their size.",
+    );
+  }
   const h = img.height ? Math.round((img.height * w) / img.width) : undefined;
   decide(
     ctx,
@@ -72,7 +82,7 @@ export function image(ctx: Ctx, img: Image, maxWidth: number, extraStyle = "") {
     "Images are display:block with border:0.",
     "Inline images sit on the text baseline, which adds a 3 to 4px gap under them in Gmail and Outlook.com.",
   );
-  const tag = `<img src="${resolveSrc(ctx, img.src)}" alt="${esc(img.alt)}" width="${w}"${h ? ` height="${h}"` : ""} style="display:block;width:100%;max-width:${w}px;height:auto;border:0;outline:none;text-decoration:none;font-family:${font(ctx.brand.fonts.body)};font-size:14px;line-height:1.4;color:${ctx.brand.colors.muted};${extraStyle}" class="tv-img">`;
+  const tag = `<img src="${resolveSrc(ctx, img.src)}" alt="${esc(img.alt)}" width="${w}"${h ? ` height="${h}"` : ""} style="display:block;width:100%;max-width:${w}px;height:auto;border:0;outline:none;text-decoration:none;font-family:${font(ctx.brand.fonts.body)};font-size:14px;line-height:1.4;color:${ctx.brand.colors.muted};${extraStyle}" class="tv-img${fill ? " tv-fill" : ""}">`;
   return img.href ? `<a href="${safeUrl(img.href, ctx.reg)}" target="_blank" style="text-decoration:none;">${tag}</a>` : tag;
 }
 
@@ -177,7 +187,7 @@ export function renderModule(ctx: Ctx, m: Module): string {
       const colW = Math.floor(total / m.columns.length) - 16;
       const cells = m.columns.map((col) => {
         let s = "";
-        if (col.image) s += `<div style="padding-bottom:12px;">${image(ctx, col.image, colW)}</div>`;
+        if (col.image) s += `<div style="padding-bottom:12px;">${image(ctx, col.image, colW, "", true)}</div>`;
         if (col.heading) s += heading(ctx, col.heading, 18, m.align);
         if (col.body) s += para(ctx, col.body, m.align, undefined, 15);
         if (col.button) s += button(ctx, col.button, m.align === "center" ? "center" : "left", false);
@@ -191,7 +201,7 @@ export function renderModule(ctx: Ctx, m: Module): string {
       let out = m.heading ? `<div style="font-size:16px;padding:0 8px;">${heading(ctx, m.heading, 22, "center")}</div>` : "";
       for (let i = 0; i < m.items.length; i += m.per_row) {
         const row = m.items.slice(i, i + m.per_row).map((it) => {
-          let s = `<div style="padding-bottom:10px;">${image(ctx, { ...it.image, href: it.image.href ?? it.href }, colW)}</div>`;
+          let s = `<div style="padding-bottom:10px;">${image(ctx, { ...it.image, href: it.image.href ?? it.href }, colW, "", true)}</div>`;
           s += `<p class="tv-text" style="margin:0 0 4px;font-family:${font(ctx.brand.fonts.body)};font-size:15px;line-height:1.4;font-weight:bold;color:${c.text};">${inline(it.name, ctx.reg, { linkColor: c.link })}</p>`;
           if (it.price) s += `<p class="tv-muted" style="margin:0 0 8px;font-family:${font(ctx.brand.fonts.body)};font-size:15px;line-height:1.4;color:${c.muted};">${esc(it.price)}</p>`;
           s += `<a href="${safeUrl(it.href, ctx.reg)}" target="_blank" class="tv-link" style="font-family:${font(ctx.brand.fonts.body)};font-size:14px;font-weight:bold;color:${c.link};text-decoration:underline;">${esc(it.cta ?? "Shop now")}</a>`;
