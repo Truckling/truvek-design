@@ -293,6 +293,14 @@ describe("url-part encoding and SSRF guard", async () => {
     expect(r.brand.fonts.body).toContain("Acme Sans");
     expect(r.brand.colors.primary).toBe("#0a7d55");
   });
+  it("brand heuristics: the body font outweighs a font repeated on many minor selectors", async () => {
+    const { analyseBrand } = await import("../src/brand.js");
+    const minor = [".a", ".b", ".c", ".d", ".e", ".f"].map((s) => `${s} { font-family: 'Widget Serif', serif }`).join(" ");
+    const css = `body { font-family: 'Acme Sans', Arial, sans-serif } ${minor} code, kbd { font-family: 'Fira Sans', sans-serif } .k code { font-family: 'Fira Sans' } .m pre { font-family: 'Fira Sans' } .n samp { font-family: 'Fira Sans' } .o code { font-family: 'Fira Sans' } .p code { font-family: 'Fira Sans' } .q code { font-family: 'Fira Sans' }`;
+    const r = analyseBrand("<html><body><p>Hi</p></body></html>", "https://acme.example/", css);
+    expect(r.brand.fonts.body).toContain("Acme Sans");
+    expect(JSON.stringify(r.brand.fonts)).not.toContain("Fira Sans");
+  });
   it("blocks DNS rebinding: a host that passes the first check but resolves private at connect", async () => {
     const { safeFetch, pinnedDispatcher } = await import("../src/brand.js");
     // First check sees example.com's real public address. The connection's own lookup
