@@ -28,11 +28,24 @@ setInterval(() => {
   for (const [k, b] of buckets) if (b.reset < now) buckets.delete(k);
 }, 60_000).unref();
 
+// Behind Railway's edge every request arrives from an edge address. Railway overwrites
+// X-Real-IP with the caller's address on every public request, replacing any copy the caller
+// sent (checked 28 Nov 2026). The right-most X-Forwarded-For entry is one of many edge
+// addresses, so keying on it (Express "trust proxy") split each caller across many buckets.
+// Over Railway's private network the only caller is Truvek's combined endpoint, which sets
+// X-Real-IP to its own caller's address. Railway sets RAILWAY_ENVIRONMENT; TRUST_PROXY overrides.
+const trustProxy = (process.env.TRUST_PROXY ?? (process.env.RAILWAY_ENVIRONMENT ? "true" : "false")) === "true";
+
+export function clientIp(req: Pick<Request, "header" | "socket">, trust = trustProxy): string {
+  const real = trust ? req.header("x-real-ip")?.trim() : undefined;
+  return real || req.socket?.remoteAddress || "unknown";
+}
+
 function rateLimit(req: Request, res: Response, next: NextFunction) {
   // Only a key that is actually valid gets its own bucket. Otherwise a caller could send a
   // different made-up token on every request and never hit the per-IP limit.
   const token = /^Bearer\s+(.+)$/i.exec(req.header("authorization") ?? "")?.[1];
-  const id = token && KEY_HASHES.length && keyOk(token) ? "k:" + createHash("sha256").update(token).digest("hex").slice(0, 16) : "ip:" + (req.ip ?? "unknown");
+  const id = token && KEY_HASHES.length && keyOk(token) ? "k:" + createHash("sha256").update(token).digest("hex").slice(0, 16) : "ip:" + clientIp(req);
   const now = Date.now();
   const b = buckets.get(id) ?? { n: 0, reset: now + 60_000 };
   if (b.reset < now) {
@@ -62,10 +75,8 @@ function auth(req: Request, res: Response, next: NextFunction) {
 
 export const app = express();
 app.disable("x-powered-by");
-// Behind Railway's proxy every request comes from the proxy's IP, so rate limits must read
-// the client IP it adds. Railway sets RAILWAY_ENVIRONMENT itself; TRUST_PROXY overrides.
-const trustProxy = (process.env.TRUST_PROXY ?? (process.env.RAILWAY_ENVIRONMENT ? "true" : "false")) === "true";
-app.set("trust proxy", trustProxy ? 1 : false);
+// Client IPs come from clientIp() above, not Express's req.ip.
+app.set("trust proxy", false);
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
