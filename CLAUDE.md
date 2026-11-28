@@ -32,4 +32,3 @@ npm run build · npm test · npm run dev (stdio) · npm run start:http
 3. `design_from_html`: reverse an existing ESP template into a layout for migration.
 4. `deliver_check_domain`: live SPF, DKIM, DMARC and MX checks.
 5. Consent and suppression schema tool (`data_*`), journey linter (`journey_*`).
-6. Pin DNS in `safeFetch` via an undici dispatcher (rebinding protection).

@@ -76,7 +76,7 @@ Follows the Truvek baseline for anything built with Claude Code:
 - No secrets in code or committed files. `.env` and local agent files are gitignored; keys come from environment variables only.
 - API keys are compared as SHA-256 hashes in constant time. Open mode (no keys set) runs with a lower rate limit.
 - Per-key or per-IP rate limiting on `/mcp`, 2 MB body cap.
-- `design_extract_brand` fetches https only, refuses private and reserved IP ranges (including cloud metadata), re-validates every redirect, and caps size and time. Known gap: DNS is resolved separately from the fetch, so a rebinding attack is theoretically possible. Pin the resolved IP with an undici dispatcher before running this at scale.
+- `design_extract_brand` fetches https only, refuses private and reserved IP ranges (including cloud metadata), re-validates every redirect, and caps size and time. Every address is checked again inside the socket's own DNS lookup (undici dispatcher), so DNS rebinding cannot swap in a private IP after the first check.
 - Compiled copy is escaped; links must be absolute https, mailto, tel or merge fields; the generated `render()` escapes values, percent-encodes values inside URLs and validates link schemes.
 
 ## Layout

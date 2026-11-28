@@ -1,23 +1,29 @@
 import * as cheerio from "cheerio";
+import dns from "node:dns";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { Agent, fetch as undiciFetch } from "undici";
 
 /**
  * Pull brand tokens from the user's OWN website so a layout traced from a
  * competitor screenshot can be re-skinned in their identity. Network access
  * is guarded against SSRF: https only, public IPs only, size and time capped,
- * redirects re-validated.
+ * redirects re-validated, and every address is re-checked at connect time so
+ * DNS rebinding cannot swap in a private IP after the first check.
  */
 
 const MAX_BYTES = 1_500_000;
 const TIMEOUT_MS = 8000;
 
-function privateIp(ip: string) {
+export function privateIp(ip: string): boolean {
   if (isIP(ip) === 6) {
     const v = ip.toLowerCase();
-    return v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80") || v.startsWith("::ffff:127.") || v === "::";
+    // IPv4-mapped IPv6 (::ffff:10.0.0.1) is judged by its IPv4 part
+    const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return privateIp(mapped[1]);
+    return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80") || v.startsWith("::ffff:") || v.startsWith("64:ff9b:");
   }
-  const [a, b] = ip.split(".").map(Number);
+  const [a, b, c] = ip.split(".").map(Number);
   return (
     a === 10 ||
     a === 127 ||
@@ -26,25 +32,66 @@ function privateIp(ip: string) {
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
     (a === 100 && b >= 64 && b <= 127) ||
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113) ||
     a >= 224
   );
 }
 
+const REFUSED = (host: string) => `Refusing to fetch ${host}: resolves to a private or reserved address.`;
+
+type Resolver = (hostname: string) => Promise<{ address: string; family: number }[]>;
+const systemResolver: Resolver = (hostname) => lookup(hostname, { all: true });
+
+/**
+ * A dispatcher whose socket connects only to addresses that pass privateIp().
+ * The check runs inside the connection's own DNS lookup, so the IP that was
+ * validated is the IP the socket uses. Exported with an injectable resolver for tests.
+ */
+export function pinnedDispatcher(resolve: Resolver = systemResolver) {
+  const guardedLookup = (hostname: string, options: dns.LookupOptions, callback: (...args: unknown[]) => void) => {
+    resolve(hostname).then(
+      (addrs) => {
+        if (!addrs.length || addrs.some((x) => privateIp(x.address))) return callback(new Error(REFUSED(hostname)));
+        if (options?.all) callback(null, addrs);
+        else callback(null, addrs[0].address, addrs[0].family);
+      },
+      (err) => callback(err),
+    );
+  };
+  return new Agent({ connect: { lookup: guardedLookup as never }, connectTimeout: TIMEOUT_MS });
+}
+
+const dispatcher = pinnedDispatcher();
+
 async function assertPublic(url: URL) {
   if (url.protocol !== "https:") throw new Error("Only https URLs are fetched.");
   if (url.username || url.password) throw new Error("Credentials in URLs are not allowed.");
-  const addrs = isIP(url.hostname) ? [{ address: url.hostname }] : await lookup(url.hostname, { all: true });
-  if (!addrs.length || addrs.some((a) => privateIp(a.address))) throw new Error(`Refusing to fetch ${url.hostname}: resolves to a private or reserved address.`);
+  // IP literals skip DNS, so they are checked here. Hostnames are checked here for a
+  // clear early error, and again at connect time by the pinned dispatcher.
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const addrs = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+  if (!addrs.length || addrs.some((a) => privateIp(a.address))) throw new Error(REFUSED(url.hostname));
 }
 
-export async function safeFetch(raw: string, accept = "text/html"): Promise<{ url: string; body: string }> {
+export async function safeFetch(raw: string, accept = "text/html", via = dispatcher): Promise<{ url: string; body: string }> {
   let url = new URL(raw);
   for (let hop = 0; hop < 4; hop++) {
     await assertPublic(url);
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
-      const res = await fetch(url, { redirect: "manual", signal: ctrl.signal, headers: { accept, "user-agent": "TruvekDesign/0.1 (+https://truvek.io)" } });
+      let res;
+      try {
+        res = await undiciFetch(url, { dispatcher: via, redirect: "manual", signal: ctrl.signal, headers: { accept, "user-agent": "TruvekDesign/0.1 (+https://truvek.io)" } });
+      } catch (e) {
+        // undici wraps connect errors as "fetch failed"; surface our refusal message
+        const cause = (e as { cause?: Error }).cause;
+        if (cause?.message?.startsWith("Refusing")) throw cause;
+        throw e;
+      }
       if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
         url = new URL(res.headers.get("location")!, url);
         continue;
