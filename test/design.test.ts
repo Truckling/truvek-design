@@ -25,6 +25,15 @@ describe("compile", () => {
     });
   }
 
+  it("lets column-filling images go full width on mobile, but not the logo", () => {
+    const { html } = compile(layout, "app");
+    expect(html).toContain(".tv-fill{max-width:100%!important;}");
+    const fills = html.match(/<img[^>]*class="tv-img tv-fill"[^>]*>/g) ?? [];
+    expect(fills.length).toBe(2);
+    expect(fills.every((t) => /alt="(Sand linen shirt|Navy cotton shorts)"/.test(t))).toBe(true);
+    expect(html).toMatch(/<img[^>]*alt="Coastline Goods"[^>]*class="tv-img"/);
+  });
+
   it("emits Outlook VML buttons and ghost tables", () => {
     const { html } = compile(layout, "braze");
     expect(html).toMatch(/v:roundrect/);
