@@ -34,6 +34,10 @@ describe("compile", () => {
     expect(html).toMatch(/<img[^>]*alt="Coastline Goods"[^>]*class="tv-img"/);
   });
 
+  it("wraps long unbroken words instead of widening the email", () => {
+    expect(compile(layout, "app").html).toMatch(/class="tv-container"[^>]*word-break:break-word;overflow-wrap:break-word;/);
+  });
+
   it("emits Outlook VML buttons and ghost tables", () => {
     const { html } = compile(layout, "braze");
     expect(html).toMatch(/v:roundrect/);

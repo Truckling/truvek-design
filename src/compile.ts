@@ -204,6 +204,7 @@ export function compile(input: LayoutInput, dialect: Dialect = "app"): CompileRe
   const title = esc(layout.meta.title ?? layout.meta.subject);
 
   decide(ctx, "ghost-container", `Content sits in a ${w}px Outlook ghost table around a fluid max-width table.`, "Outlook ignores max-width on tables and divs. Without the ghost table the email stretches to the full reading pane.");
+  decide(ctx, "word-wrap", "The container sets word-break:break-word and overflow-wrap:break-word, which every text block inherits.", "A long unbroken string (a merge tag before render, a long name, a URL, a compound word) otherwise pushes the email wider than a phone screen and forces sideways scrolling. Clients that ignore these properties fall back to normal wrapping.");
   decide(ctx, "role-presentation", "All layout tables carry role=\"presentation\".", "Screen readers otherwise announce every layout table with rows and columns, which makes the email unusable for blind readers.");
   decide(ctx, "dark-mode", "Neutral surfaces and text remap under prefers-color-scheme and Outlook.com's data-ogsc/ogsb attributes; brand-coloured sections are left alone.", "Without explicit dark styles, Apple Mail and Outlook apps auto-invert colours, which commonly produces dark text on dark backgrounds and haloed logos.");
   decide(ctx, "preheader", "Preheader is hidden text padded with zero-width characters.", "Without padding, clients pull the first visible text (often 'View in browser' or alt text) into the inbox preview.");
@@ -231,7 +232,7 @@ ${css(layout)}
 ${preheaderBlock(layout.meta.preheader)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="tv-bg" style="background-color:${layout.brand.colors.background};"><tr><td align="center" style="padding:0;">
 <!--[if mso]><table role="presentation" width="${w}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-<table role="presentation" class="tv-container" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${w}px;margin:0 auto;">
+<table role="presentation" class="tv-container" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${w}px;margin:0 auto;word-break:break-word;overflow-wrap:break-word;">
 ${rows}
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
