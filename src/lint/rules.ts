@@ -518,7 +518,7 @@ export const RULES: Record<string, Rule> = Object.fromEntries(
       category: "compliance",
       why: "Australia's Spam Act 2003 requires a functional unsubscribe in every commercial message, honoured within 5 working days. Gmail and Yahoo also require one-click unsubscribe for bulk senders and will throttle or reject mail without it.",
       affects: ["Legal exposure (ACMA)", "Gmail", "Yahoo"],
-      fix: "Add a visible unsubscribe link in the footer and send List-Unsubscribe plus List-Unsubscribe-Post headers. Run truvek comply for the full regulatory check.",
+      fix: "Add a visible unsubscribe link in the footer and send List-Unsubscribe plus List-Unsubscribe-Post headers. Run Truvek Comply's check_message (https://truvek.io/mcp) for the full regulatory check.",
     }),
     R({
       id: "missing-sender-identification",

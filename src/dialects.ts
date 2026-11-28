@@ -112,16 +112,19 @@ export const DIALECT_SPECS: Record<Dialect, DialectSpec> = {
   },
   shopify: {
     id: "shopify",
-    label: "Shopify Email (Liquid)",
+    label: "Shopify Messaging, formerly Shopify Email (Liquid)",
     platforms: ["shopify"],
     mergeField: (f, fb) => `{{ customer.${f} | default: '${quoteSingle(fb)}' }}`,
-    unsubscribeUrl: "{{ unsubscribe_link }}",
+    // unsubscribe_url is the raw URL. Shopify's own example puts it in href and uses
+    // {{ unsubscribe_link }} only as the visible link text, so it must not go in href.
+    unsubscribeUrl: "{{ unsubscribe_url }}",
     notes: [
-      "unsubscribe_link is required in custom-coded Shopify Email messages; open_tracking is also required if open tracking is on.",
+      "unsubscribe_url or unsubscribe_link is required in custom-coded Shopify Messaging emails. unsubscribe_url is the raw URL for href; Shopify's example uses unsubscribe_link as link text inside that anchor.",
+      "If open tracking is on, the open tracking block is required. Shopify's variable table names it open_tracking but its examples use {{ open_tracking_block }}; use the name your editor accepts and send a test.",
       "Custom-coded Liquid emails are capped at 500 KB; custom Liquid sections at 50 KB.",
-      "Shopify documents unsubscribe_link as 'access to the unsubscribe link'. Send a test and confirm it renders as a URL inside href.",
+      "Both unsubscribe variables always point to the store's primary domain and cannot be redirected.",
     ],
-    verified: { source: "help.shopify.com Shopify Email custom Liquid", checked: "2026-11-28" },
+    verified: { source: "help.shopify.com/en/manual/promoting-marketing/create-marketing/shopify-messaging/email/create-email/custom-liquid", checked: "2026-11-28" },
   },
 };
 

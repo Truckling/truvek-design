@@ -1,6 +1,7 @@
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import express, { NextFunction, Request, Response } from "express";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { createServer, VERSION } from "./server.js";
 
 /**
@@ -28,8 +29,10 @@ setInterval(() => {
 }, 60_000).unref();
 
 function rateLimit(req: Request, res: Response, next: NextFunction) {
-  const auth = req.header("authorization") ?? "";
-  const id = auth ? "k:" + createHash("sha256").update(auth).digest("hex").slice(0, 16) : "ip:" + (req.ip ?? "unknown");
+  // Only a key that is actually valid gets its own bucket. Otherwise a caller could send a
+  // different made-up token on every request and never hit the per-IP limit.
+  const token = /^Bearer\s+(.+)$/i.exec(req.header("authorization") ?? "")?.[1];
+  const id = token && KEY_HASHES.length && keyOk(token) ? "k:" + createHash("sha256").update(token).digest("hex").slice(0, 16) : "ip:" + (req.ip ?? "unknown");
   const now = Date.now();
   const b = buckets.get(id) ?? { n: 0, reset: now + 60_000 };
   if (b.reset < now) {
@@ -57,9 +60,12 @@ function auth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-const app = express();
+export const app = express();
 app.disable("x-powered-by");
-app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : false);
+// Behind Railway's proxy every request comes from the proxy's IP, so rate limits must read
+// the client IP it adds. Railway sets RAILWAY_ENVIRONMENT itself; TRUST_PROXY overrides.
+const trustProxy = (process.env.TRUST_PROXY ?? (process.env.RAILWAY_ENVIRONMENT ? "true" : "false")) === "true";
+app.set("trust proxy", trustProxy ? 1 : false);
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
@@ -90,6 +96,9 @@ app.all("/mcp", (_req, res) => {
   res.status(405).setHeader("Allow", "POST").json({ error: "method_not_allowed" });
 });
 
-app.listen(PORT, () => {
-  console.log(`truvek-design ${VERSION} listening on :${PORT} (${KEY_HASHES.length ? "API key required" : "open mode"})`);
-});
+// Listen only when run directly (node dist/http.js), so tests can import the app.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  app.listen(PORT, () => {
+    console.log(`truvek-design ${VERSION} listening on :${PORT} (${KEY_HASHES.length ? "API key required" : "open mode"}, ${RATE_PER_MIN}/min)`);
+  });
+}

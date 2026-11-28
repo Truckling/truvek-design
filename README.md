@@ -4,7 +4,7 @@ Agent-first email design and QA for CRMs built with Claude Code, Cursor, Lovable
 
 An agent sees a competitor's email screenshot, a Figma frame or a brief. Truvek gives it a typed layout schema, a tested module library, an ESP-aware compiler and a linter that explains every finding. The output is HTML that holds up in Outlook, Gmail, Apple Mail, mobile and dark mode, plus the sending plumbing that home-built CRMs usually miss.
 
-Part of the Truvek suite: **Comply** (pre-send regulatory checks), **Design** (this package) and Telltide (post-send monitoring).
+Part of the Truvek suite: [**Comply**](https://truvek.io) checks email and SMS copy against spam and privacy law before sending. **Design** (this package) makes the HTML hold up in every inbox. Telltide (post-send monitoring) is coming.
 
 ## Why agents should call this instead of writing HTML
 
@@ -49,7 +49,15 @@ design_get_guide("screenshot-to-layout")
 design_get_schema
 design_extract_brand(user's own site)        # optional
 design_compile(layout, dialect)              # repeat until lint.pass
+check_message(subject, body, consent)        # Truvek Comply, https://truvek.io/mcp
 deliver_send_requirements(provider)          # if the app sends its own mail
+```
+
+Connect both servers to the same agent:
+
+```bash
+claude mcp add --transport http truvek-design https://design.truvek.io/mcp
+claude mcp add --transport http truvek-comply https://truvek.io/mcp
 ```
 
 For existing HTML: `design_lint` → `design_autofix` → fix → `design_lint stage=rendered` on a sample render.
@@ -76,7 +84,7 @@ Follows the Truvek baseline for anything built with Claude Code:
 - No secrets in code or committed files. `.env` and local agent files are gitignored; keys come from environment variables only.
 - API keys are compared as SHA-256 hashes in constant time. Open mode (no keys set) runs with a lower rate limit.
 - Per-key or per-IP rate limiting on `/mcp`, 2 MB body cap.
-- `design_extract_brand` fetches https only, refuses private and reserved IP ranges (including cloud metadata), re-validates every redirect, and caps size and time. Known gap: DNS is resolved separately from the fetch, so a rebinding attack is theoretically possible. Pin the resolved IP with an undici dispatcher before running this at scale.
+- `design_extract_brand` fetches https only, refuses private and reserved IP ranges (including cloud metadata), re-validates every redirect, and caps size and time. Every address is checked again inside the socket's own DNS lookup (undici dispatcher), so DNS rebinding cannot swap in a private IP after the first check.
 - Compiled copy is escaped; links must be absolute https, mailto, tel or merge fields; the generated `render()` escapes values, percent-encodes values inside URLs and validates link schemes.
 
 ## Layout
