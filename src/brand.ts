@@ -149,6 +149,13 @@ export async function extractBrand(siteUrl: string) {
     }
   }
 
+  return analyseBrand(page.body, page.url, css, evidence);
+}
+
+/** Pure part of brand extraction: no network, so it can be tested on fixed HTML. */
+export function analyseBrand(html: string, pageUrl: string, css: string, evidence: string[] = []) {
+  const $ = cheerio.load(html);
+  const page = { url: pageUrl };
   const counts = new Map<string, number>();
   for (const m of css.matchAll(HEX)) counts.set(norm(m[0]), (counts.get(norm(m[0])) ?? 0) + 1);
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([h]) => h);
@@ -161,30 +168,64 @@ export async function extractBrand(siteUrl: string) {
 
   const vars: Record<string, string> = {};
   for (const m of css.matchAll(/--([\w-]*(?:primary|brand|accent|background|foreground|text)[\w-]*)\s*:\s*(#[0-9a-fA-F]{3,6})/gi)) vars[m[1]] = norm(m[2]);
+  // Keep the response small for agents: 12 variables at most, brand and primary names first
+  const varNames = Object.keys(vars).sort((a, b) => Number(/primary|brand/i.test(b)) - Number(/primary|brand/i.test(a)));
+  for (const name of varNames.slice(12)) delete vars[name];
 
-  const fontCounts = new Map<string, number>();
-  for (const m of css.matchAll(/font-family\s*:\s*([^;}{]+)/gi)) {
-    const f = m[1].trim().replace(/!important/, "").trim();
-    if (/var\(/.test(f)) continue;
-    fontCounts.set(f, (fontCounts.get(f) ?? 0) + 1);
+  // Score font-family declarations by where they apply. body/html set the page font;
+  // code, pre and kbd blocks are monospace and never the brand font.
+  const fontScores = new Map<string, number>();
+  // CSS keywords like inherit are not fonts; treat them like monospace and skip them
+  const MONO = /mono|courier|consolas|menlo|monaco|code|^(inherit|initial|unset|revert|revert-layer)$/i;
+  for (const m of css.matchAll(/([^{}]*)\{[^{}]*?font-family\s*:\s*([^;}{]+)/gi)) {
+    const selector = m[1].trim().toLowerCase();
+    const f = m[2].trim().replace(/!important/, "").trim();
+    if (/var\(/.test(f) || MONO.test(f) || /(code|pre|kbd|samp)/.test(selector)) continue;
+    const weight = /(^|[\s,])(html|body|:root)/.test(selector) ? 10 : /(^|[\s,])h[1-3]/.test(selector) ? 3 : 1;
+    fontScores.set(f, (fontScores.get(f) ?? 0) + weight);
   }
-  const topFont = [...fontCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  for (const el of $("[style]").toArray()) {
+    const f = ($(el).attr("style") ?? "").match(/font-family\s*:\s*([^;]+)/i)?.[1]?.trim();
+    if (f && !MONO.test(f) && !/var\(/.test(f)) fontScores.set(f, (fontScores.get(f) ?? 0) + 1);
+  }
+  const topFont = [...fontScores.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   const isSerif = topFont ? /serif/i.test(topFont) && !/sans/i.test(topFont) : false;
   const safeStack = isSerif ? "Georgia, 'Times New Roman', serif" : "Helvetica, Arial, sans-serif";
   const firstFamily = topFont?.split(",")[0].trim().replace(/["']/g, "");
 
-  const logoCandidates = [
-    ...$("header img, nav img, a[href='/'] img, img[class*=logo i], img[alt*=logo i], img[src*=logo i]")
-      .toArray()
-      .map((e) => $(e).attr("src")),
-    $('meta[property="og:image"]').attr("content"),
-    $('link[rel="apple-touch-icon"]').attr("href"),
-  ]
+  // Score logo candidates. The site's own logo is usually an image inside a link to the
+  // home page in the header. Customer and partner logo strips also say "logo", so images
+  // inside those sections are pushed down.
+  const origin = new URL(page.url).origin;
+  const siteName = ($('meta[property="og:site_name"]').attr("content") ?? new URL(page.url).hostname.replace(/^www\./, "").split(".")[0]).toLowerCase();
+  const scored: { url: string; score: number }[] = [];
+  $("img").each((_, el) => {
+    const img = $(el);
+    const src = img.attr("src") ?? img.attr("data-src");
+    if (!src || src.startsWith("data:")) return;
+    const alt = (img.attr("alt") ?? "").toLowerCase();
+    const hints = `${img.attr("class") ?? ""} ${img.attr("id") ?? ""} ${src}`.toLowerCase();
+    let score = 0;
+    if (img.closest("header, nav, [role=banner]").length) score += 5;
+    const homeHref = img.closest("a").attr("href");
+    if (homeHref && (homeHref === "/" || homeHref.replace(/\/$/, "") === origin)) score += 6;
+    if (/logo/.test(hints) || /logo/.test(alt)) score += 3;
+    if (alt.includes(siteName)) score += 3;
+    const section = img.parents().toArray().map((p) => `${$(p).attr("class") ?? ""} ${$(p).attr("id") ?? ""}`).join(" ").toLowerCase();
+    if (/customer|client|partner|testimonial|logos|marquee|carousel|accordion|case-stud|trusted/.test(section)) score -= 8;
+    if (score > 0) scored.push({ url: new URL(src, page.url).toString(), score });
+  });
+  scored.sort((a, b) => b.score - a.score);
+  const fallbacks = [$('link[rel="apple-touch-icon"]').attr("href"), $('meta[property="og:image"]').attr("content")]
     .filter(Boolean)
-    .map((s) => new URL(s as string, page.url).toString());
+    .map((u) => new URL(u as string, page.url).toString());
+  const logoCandidates = [...new Set([...scored.map((c) => c.url), ...fallbacks])];
   const logo = logoCandidates[0];
+  if (!scored.length && fallbacks.length) evidence.push("no logo <img> found in the page; candidates are the touch icon and share image");
   const warnings: string[] = [];
   if (logo && /\.svg(\?|$)/i.test(logo)) warnings.push("Logo is SVG. Export a PNG at 2x display size for email; Gmail and Outlook will not render SVG.");
+  if (logo && /\.(webp|avif)(\?|$)/i.test(logo)) warnings.push("Logo is WebP or AVIF. Outlook for Windows does not display these; export a PNG at 2x display size.");
+  if (!logo) warnings.push("No logo image found (it may be an inline SVG). Ask the user for a PNG logo at 2x display size.");
   if (!primary) warnings.push("No clear brand colour found. Ask the user for their primary colour.");
   if (topFont && !/arial|helvetica|georgia|verdana|tahoma|times|trebuchet/i.test(topFont)) {
     warnings.push(`Brand font "${firstFamily}" is a web font. Most inboxes (Gmail, Outlook) will show the fallback stack instead.`);

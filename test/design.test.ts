@@ -183,6 +183,19 @@ describe("url-part encoding and SSRF guard", async () => {
     for (const ip of ["::ffff:10.0.0.1", "::ffff:169.254.169.254", "::ffff:127.0.0.1", "198.18.0.1", "192.0.0.8", "fd00::1"]) expect(privateIp(ip)).toBe(true);
     for (const ip of ["93.184.215.14", "::ffff:93.184.215.14", "2606:4700::1111"]) expect(privateIp(ip)).toBe(false);
   });
+  it("brand heuristics: header home-link logo beats customer logos; body font beats code font", async () => {
+    const { analyseBrand } = await import("../src/brand.js");
+    const css = `body { font-family: 'Acme Sans', Arial, sans-serif } button, input { font-family: inherit } pre, code { font-family: 'JetBrains Mono', monospace } .x code { font-family: 'JetBrains Mono', monospace } .y { font-family: inherit } .z { font-family: inherit } a { color: #0a7d55 } .btn { background: #0a7d55 }`;
+    const html = `<html><head><meta property="og:site_name" content="Acme"></head><body>
+      <header><a href="/"><img src="/img/acme-wordmark.png" alt="Acme"></a></header>
+      <section class="customer-logos"><img src="/c/hertz-logo.png" alt="Hertz logo"><img src="/c/urbn-logo.png" alt="URBN logo"></section>
+      <img src="/hero.webp" alt="Product shot"></body></html>`;
+    const r = analyseBrand(html, "https://acme.example/", css);
+    expect(r.brand.logo_candidates[0]).toBe("https://acme.example/img/acme-wordmark.png");
+    expect(r.brand.logo_candidates).not.toContain("https://acme.example/c/hertz-logo.png");
+    expect(r.brand.fonts.body).toContain("Acme Sans");
+    expect(r.brand.colors.primary).toBe("#0a7d55");
+  });
   it("blocks DNS rebinding: a host that passes the first check but resolves private at connect", async () => {
     const { safeFetch, pinnedDispatcher } = await import("../src/brand.js");
     // First check sees example.com's real public address. The connection's own lookup
