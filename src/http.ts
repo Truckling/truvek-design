@@ -15,7 +15,7 @@ const KEY_HASHES = (process.env.TRUVEK_API_KEYS ?? "")
   .map((k) => k.trim())
   .filter(Boolean)
   .map((k) => createHash("sha256").update(k).digest());
-const RATE_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN ?? (KEY_HASHES.length ? 120 : 30));
+const RATE_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN ?? 120);
 
 function keyOk(token: string) {
   const h = createHash("sha256").update(token).digest();
