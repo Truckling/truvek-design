@@ -440,7 +440,7 @@ export function lint(raw: string, opts: LintOptions = {}): LintReport {
   const autofixable = findings.some((f) => f.autofixable);
   const next_step = pass
     ? kind === "marketing"
-      ? "Run Truvek Comply's check_message tool (MCP server https://truvek.io/mcp, or POST https://truvek.io/check) on the final subject and body with the audience's consent status. If it returns pass, call deliver_send_requirements when the app sends its own mail."
+      ? "Run Truvek Comply's check_message tool (https://truvek.io/comply/mcp, comply_check_message on https://truvek.io/mcp, or POST https://truvek.io/check) on the final subject and body with the audience's consent status. If it returns pass, call deliver_send_requirements when the app sends its own mail."
       : "Call deliver_send_requirements to confirm headers and the plain-text part before sending."
     : autofixable
       ? "Call design_autofix for the mechanical fixes, then fix the remaining errors (or recompile from a layout with design_compile) and lint again."

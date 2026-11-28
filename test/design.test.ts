@@ -208,6 +208,57 @@ describe("MCP server", () => {
   });
 });
 
+describe("standard response envelope", () => {
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const server = createServer();
+    await server.connect(a);
+    const client = new Client({ name: "test", version: "0" });
+    await client.connect(b);
+    const res = await client.callTool({ name, arguments: args });
+    return JSON.parse((res.content as { text: string }[])[0].text);
+  };
+
+  it("every tool returns verdict, findings and next_tool", async () => {
+    const calls: [string, Record<string, unknown>][] = [
+      ["design_get_guide", { topic: "outlook" }],
+      ["design_get_schema", {}],
+      ["design_compile", { layout, include_html: false }],
+      ["design_lint", { html: novice }],
+      ["design_autofix", { html: novice }],
+      ["design_explain_rule", { rule_id: "css-flex-grid" }],
+      ["design_explain_rule", { rule_id: "no-such-rule" }],
+      ["deliver_send_requirements", { provider: "resend" }],
+    ];
+    for (const [name, args] of calls) {
+      const body = await call(name, args);
+      expect(["pass", "review", "block", "info"], name).toContain(body.verdict);
+      expect(Array.isArray(body.findings), name).toBe(true);
+      expect(body, name).toHaveProperty("next_tool");
+    }
+  });
+
+  it("findings carry rule, title, scope, line and fix", async () => {
+    const body = await call("design_lint", { html: novice });
+    expect(body.verdict).toBe("block");
+    for (const f of body.findings) {
+      expect(Object.keys(f).slice(0, 5)).toEqual(["rule", "title", "scope", "line", "fix"]);
+      expect(typeof f.title).toBe("string");
+    }
+    expect(body.findings.some((f: { line: number | null }) => typeof f.line === "number")).toBe(true);
+  });
+
+  it("next_tool follows the loop", async () => {
+    expect((await call("design_lint", { html: novice })).next_tool).toBe("design_autofix");
+    const compiled = await call("design_compile", { layout, include_html: false });
+    expect(compiled.verdict).not.toBe("block");
+    expect(compiled.next_tool).toBe("check_message");
+    expect(compiled.next_tool_server).toBe("https://truvek.io/comply/mcp");
+    expect((await call("deliver_send_requirements", { provider: "resend" })).next_tool).toBeNull();
+    expect((await call("design_compile", { layout: { meta: {}, sections: [] } })).next_tool).toBe("design_get_schema");
+  });
+});
+
 describe("url-part encoding and SSRF guard", async () => {
   it("percent-encodes merge values inside URLs", async () => {
     const r = compile(layout, "app");
