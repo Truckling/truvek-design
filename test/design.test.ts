@@ -1,0 +1,177 @@
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { describe, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { autofix } from "../src/autofix.js";
+import { compile } from "../src/compile.js";
+import { lint } from "../src/lint/index.js";
+import { DIALECTS } from "../src/schema.js";
+import { createServer } from "../src/server.js";
+
+const layout = JSON.parse(readFileSync(new URL("../examples/promo-from-screenshot.json", import.meta.url), "utf8"));
+const novice = readFileSync(new URL("./fixtures/ai-generated.html", import.meta.url), "utf8");
+
+describe("compile", () => {
+  for (const d of DIALECTS) {
+    it(`produces lint-clean HTML for ${d}`, () => {
+      const r = compile(layout, d);
+      const report = lint(r.html, { stage: "template" });
+      expect(report.counts.error, JSON.stringify(report.findings, null, 1)).toBe(0);
+      expect(r.size_bytes).toBeLessThan(40 * 1024);
+      expect(r.text).toMatch(/Coastline Goods Pty Ltd/);
+    });
+  }
+
+  it("emits Outlook VML buttons and ghost tables", () => {
+    const { html } = compile(layout, "braze");
+    expect(html).toMatch(/v:roundrect/);
+    expect(html).toMatch(/<!--\[if mso\]><table role="presentation" width="600"/);
+    expect(html).toContain("{{${set_user_to_unsubscribed_url}}}");
+  });
+
+  it("uses Klaviyo's URL-only unsubscribe tag", () => {
+    expect(compile(layout, "klaviyo").html).toContain("{% unsubscribe_link %}");
+  });
+
+  it("refuses marketing email without a footer", () => {
+    const l = { ...layout, sections: layout.sections.filter((s: { type: string }) => s.type !== "footer") };
+    expect(() => compile(l, "app")).toThrow(/footer/);
+  });
+
+  it("refuses data: URIs, SVGs and relative links", () => {
+    const withImg = (src: string) => ({ ...layout, sections: [{ type: "image", image: { src, alt: "x", width: 100 } }, ...layout.sections] });
+    expect(() => compile(withImg("data:image/png;base64,AAA"), "app")).toThrow(/data: URI/);
+    expect(() => compile(withImg("https://x.com/logo.svg"), "app")).toThrow(/SVG/);
+    const rel = { ...layout, sections: [{ type: "button", button: { label: "Go", href: "/orders" } }, ...layout.sections] };
+    expect(() => compile(rel, "app")).toThrow(/absolute/);
+  });
+
+  it("escapes HTML in copy", () => {
+    const l = { ...layout, sections: [{ type: "text", body: "<script>alert(1)</script> & **bold**" }, ...layout.sections] };
+    const { html } = compile(l, "app");
+    expect(html).not.toContain("<script>alert");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("<strong>bold</strong>");
+  });
+});
+
+describe("render module (app dialect)", async () => {
+  const r = compile(layout, "app");
+  const dir = mkdtempSync(join(tmpdir(), "tv-"));
+  const file = join(dir, "email.ts");
+  writeFileSync(file, r.render_module!);
+  const mod = await import(pathToFileURL(file).href);
+
+  it("escapes customer data and applies fallbacks", () => {
+    const out = mod.render({ first_name: '<img src=x onerror=alert(1)>', unsubscribe_url: "https://example.com/u/abc", subscriber_id: "42" });
+    expect(out.html).not.toContain("<img src=x");
+    expect(out.html).toContain("&lt;img src=x");
+    const fb = mod.render({ unsubscribe_url: "https://example.com/u/abc", subscriber_id: "42" });
+    expect(fb.html).toContain("Made for long days, friend");
+    expect(fb.subject).toBe("Hey, your summer edit is here");
+  });
+
+  it("refuses to render marketing without unsubscribe_url", () => {
+    expect(() => mod.render({ first_name: "Sam", subscriber_id: "1" })).toThrow(/unsubscribe_url/);
+  });
+
+  it("refuses unsafe link values and leaked JS values", () => {
+    expect(() => mod.render({ unsubscribe_url: "javascript:alert(1)", subscriber_id: "1" })).toThrow(/link/);
+    expect(() => mod.render({ first_name: "undefined", unsubscribe_url: "https://e.com/u", subscriber_id: "1" })).toThrow(/undefined/);
+  });
+
+  it("rendered output passes stage=rendered lint", () => {
+    const out = mod.render({ first_name: "Sam", unsubscribe_url: "https://example.com/u/abc", subscriber_id: "42" });
+    const rep = lint(out.html, { stage: "rendered" });
+    expect(rep.counts.error, JSON.stringify(rep.findings, null, 1)).toBe(0);
+  });
+});
+
+describe("lint on AI-generated email", () => {
+  const rep = lint(novice);
+  const ids = rep.findings.map((f) => f.rule);
+  it("catches the classic code-gen failures", () => {
+    for (const id of [
+      "css-flex-grid",
+      "inline-svg",
+      "img-data-uri",
+      "unrendered-template-literal",
+      "leaked-js-value",
+      "link-relative-or-local",
+      "missing-unsubscribe",
+      "script-tag",
+      "low-contrast",
+      "css-variables",
+    ]) expect(ids).toContain(id);
+    expect(rep.pass).toBe(false);
+  });
+  it("explains each finding", () => {
+    for (const f of rep.findings) {
+      expect(f.why).toBeTruthy();
+      expect(f.fix).toBeTruthy();
+    }
+  });
+  it("flags preview deploy links", () => {
+    expect(rep.findings.find((f) => f.rule === "link-relative-or-local")!.count).toBeGreaterThanOrEqual(2);
+  });
+  it("flags unrendered merge tags at render stage", () => {
+    expect(lint("<!DOCTYPE html><html lang=en><body><p>Hi {{first_name}}</p></body></html>", { stage: "rendered", kind: "transactional" }).findings.map((f) => f.rule)).toContain("unrendered-merge-tag");
+  });
+});
+
+describe("autofix", () => {
+  it("fixes mechanical issues and reports the rest", () => {
+    const r = autofix(novice, { lang: "en-AU", title: "Welcome" });
+    expect(r.html).toMatch(/^<!DOCTYPE html>/);
+    expect(r.html).toContain('lang="en-AU"');
+    expect(r.html).not.toContain("<script>");
+    const remaining = r.remaining.findings.map((f) => f.rule);
+    expect(remaining).not.toContain("missing-doctype");
+    expect(remaining).not.toContain("script-tag");
+    expect(remaining).toContain("css-flex-grid");
+  });
+});
+
+describe("MCP server", () => {
+  it("lists tools and compiles over the protocol", async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const server = createServer();
+    await server.connect(a);
+    const client = new Client({ name: "test", version: "0" });
+    await client.connect(b);
+    const tools = (await client.listTools()).tools.map((t) => t.name);
+    expect(tools).toEqual(
+      expect.arrayContaining(["design_get_guide", "design_get_schema", "design_compile", "design_lint", "design_autofix", "design_explain_rule", "design_extract_brand", "deliver_send_requirements"]),
+    );
+    const res = await client.callTool({ name: "design_compile", arguments: { layout, dialect: "sfmc", include_html: false, verbosity: "compact" } });
+    const sc = res.structuredContent as { lint: { pass: boolean }; size_bytes: number };
+    expect(sc.lint.pass).toBe(true);
+    const bad = await client.callTool({ name: "design_compile", arguments: { layout: { meta: {}, sections: [] } } });
+    expect(bad.isError).toBe(true);
+    const schema = await client.callTool({ name: "design_get_schema", arguments: {} });
+    expect(JSON.stringify(schema.structuredContent)).toContain("product_grid");
+    const req = await client.callTool({ name: "deliver_send_requirements", arguments: { provider: "resend" } });
+    expect(JSON.stringify(req.structuredContent)).toContain("List-Unsubscribe-Post");
+  });
+});
+
+describe("url-part encoding and SSRF guard", async () => {
+  it("percent-encodes merge values inside URLs", async () => {
+    const r = compile(layout, "app");
+    const dir = mkdtempSync(join(tmpdir(), "tv-"));
+    const file = join(dir, "e.ts");
+    writeFileSync(file, r.render_module!);
+    const mod = await import(pathToFileURL(file).href);
+    const out = mod.render({ unsubscribe_url: "https://e.com/u", subscriber_id: 'a b"&<x>' });
+    expect(out.html).toContain("preferences?u=a%20b%22%26%3Cx%3E");
+  });
+  it("refuses private and non-https targets", async () => {
+    const { safeFetch } = await import("../src/brand.js");
+    await expect(safeFetch("https://127.0.0.1/")).rejects.toThrow(/private/);
+    await expect(safeFetch("http://example.com/")).rejects.toThrow(/https/);
+    await expect(safeFetch("https://169.254.169.254/latest/meta-data")).rejects.toThrow(/private/);
+  });
+});

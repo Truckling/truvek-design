@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "subject": "{{first_name|Hey}}, your summer edit is here",
+    "preheader": "New arrivals, free shipping over $80 and 20% off this weekend only.",
+    "kind": "marketing",
+    "lang": "en-AU"
+  },
+  "brand": {
+    "colors": {
+      "background": "#F3EFE8",
+      "surface": "#FFFFFF",
+      "text": "#1E1B16",
+      "muted": "#5E5850",
+      "primary": "#1E4D3A",
+      "primary_text": "#FFFFFF",
+      "link": "#1E4D3A",
+      "border": "#E6E0D6"
+    },
+    "fonts": {
+      "heading": "Georgia, 'Times New Roman', serif",
+      "body": "Helvetica, Arial, sans-serif"
+    },
+    "radius": 4,
+    "logo": { "src": "placeholder:160x40", "alt": "Coastline Goods", "width": 160, "height": 40, "href": "https://example.com" }
+  },
+  "sections": [
+    { "type": "header", "padding": "sm", "links": [ { "label": "New in", "href": "https://example.com/new" }, { "label": "Sale", "href": "https://example.com/sale" } ] },
+    {
+      "type": "hero",
+      "id": "hero",
+      "image": { "src": "placeholder:600x320", "alt": "Linen shirts laid out on warm sand", "width": 600, "height": 320 },
+      "eyebrow": "Summer edit",
+      "headline": "Made for long days, {{first_name|friend}}",
+      "body": "Breathable linen and organic cotton, cut for the heat. **20% off** everything until Sunday.",
+      "button": { "label": "Shop the edit", "href": "https://example.com/summer?utm_source=email" }
+    },
+    {
+      "type": "product_grid",
+      "heading": "Bestsellers",
+      "per_row": 2,
+      "items": [
+        { "image": { "src": "placeholder:280x280", "alt": "Sand linen shirt", "width": 280, "height": 280 }, "name": "Linen shirt", "price": "$89", "href": "https://example.com/p/linen-shirt" },
+        { "image": { "src": "placeholder:280x280", "alt": "Navy cotton shorts", "width": 280, "height": 280 }, "name": "Cotton shorts", "price": "$65", "href": "https://example.com/p/shorts" }
+      ]
+    },
+    {
+      "type": "columns",
+      "columns": [
+        { "heading": "Free shipping", "body": "On orders over $80 Australia-wide." },
+        { "heading": "Easy returns", "body": "30 days, no questions. [Read the policy](https://example.com/returns)." },
+        { "heading": "Carbon neutral", "body": "Every order offset through certified projects." }
+      ],
+      "align": "center"
+    },
+    { "type": "divider" },
+    { "type": "social", "links": [ { "network": "Instagram", "href": "https://instagram.com/example" }, { "network": "TikTok", "href": "https://tiktok.com/@example" } ] },
+    {
+      "type": "footer",
+      "company_name": "Coastline Goods Pty Ltd",
+      "address": "12 Example Street, Brisbane QLD 4000",
+      "contact": "hello@example.com",
+      "reason": "You are receiving this because you joined the Coastline list at example.com.",
+      "preferences_url": "https://example.com/preferences?u={{subscriber_id}}"
+    }
+  ]
+}

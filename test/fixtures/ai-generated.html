@@ -1,0 +1,15 @@
+<html>
+<head><link rel="stylesheet" href="/styles.css"></head>
+<body>
+<div style="display:flex;gap:16px;max-width:600px;margin:0 auto;font-family:var(--font-sans)">
+  <svg width="24" height="24"><circle cx="12" cy="12" r="10"/></svg>
+  <div class="p-4 text-gray-700 rounded-lg">Hi undefined, welcome to Acme!</div>
+  <img src="data:image/png;base64,iVBORw0KGgo=" />
+  <img src="/logo.svg">
+  <p style="color:#aaaaaa;font-size:11px">Your order ${order.id} ships soon. Tracking: <a href="#">click here</a></p>
+  <button onclick="track()">View order</button>
+  <a href="http://localhost:3000/orders/42" style="padding:12px 24px;background-color:#6d28d9;color:#fff;border-radius:8px">View order</a>
+  <p>Hi {{first_name}}, see <a href="https://acme-git-main-buster.vercel.app/deal">this deal</a></p>
+</div>
+<script>track()</script>
+</body></html>

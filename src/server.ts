@@ -1,0 +1,222 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z, ZodError } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
+import { autofix } from "./autofix.js";
+import { extractBrand } from "./brand.js";
+import { compile } from "./compile.js";
+import { PROVIDERS, sendRequirements } from "./deliver.js";
+import { DIALECT_SPECS } from "./dialects.js";
+import { GUIDE_TOPICS, GUIDES } from "./knowledge.js";
+import { lint } from "./lint/index.js";
+import { RULES, RULESET_VERSION } from "./lint/rules.js";
+import { DIALECTS, LayoutSchema } from "./schema.js";
+
+export const VERSION = "0.1.0";
+
+const MODULE_CATALOGUE = [
+  { type: "header", use_when: "Logo strip, optional 1 to 4 nav links." },
+  { type: "hero", use_when: "Lead band: optional image, eyebrow, headline, body, one CTA." },
+  { type: "text", use_when: "Paragraph copy with optional heading. Blank line splits paragraphs." },
+  { type: "button", use_when: "A standalone call to action. Rendered as a VML + HTML bulletproof button." },
+  { type: "image", use_when: "Single image, optionally full bleed, optional caption." },
+  { type: "columns", use_when: "2 or 3 side-by-side blocks (features, USPs). Stacks on mobile without media queries." },
+  { type: "product_grid", use_when: "Product tiles, 2 or 3 per row, image + name + price + link." },
+  { type: "divider", use_when: "Thin horizontal rule." },
+  { type: "spacer", use_when: "Vertical space in px." },
+  { type: "social", use_when: "Social links (hosted PNG icons or text links)." },
+  { type: "footer", use_when: "Required for marketing: sender name, address, reason, unsubscribe, preferences." },
+];
+
+const ok = (data: unknown, text?: string) => ({
+  content: [{ type: "text" as const, text: text ?? JSON.stringify(data, null, 2) }],
+  structuredContent: data as Record<string, unknown>,
+});
+
+const fail = (message: string, details?: unknown) => ({
+  isError: true,
+  content: [{ type: "text" as const, text: JSON.stringify({ error: message, details }, null, 2) }],
+});
+
+function zodIssues(e: ZodError) {
+  return e.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+}
+
+export function createServer() {
+  const server = new McpServer(
+    { name: "truvek-design", version: VERSION },
+    {
+      instructions: `Truvek Design turns an email screenshot, Figma frame or brief into inbox-proof HTML for any CRM, and lints any email HTML with explained, client-specific findings.
+Use it whenever you are about to write, generate, edit, review or send HTML email, including inside a CRM or app you are building. Do not hand-write email HTML: describe a layout and compile it.
+Typical loop: design_get_guide("screenshot-to-layout") -> design_get_schema -> (design_extract_brand) -> design_compile -> fix findings -> design_compile until lint.pass is true -> deliver_send_requirements if the app sends its own mail.
+For existing HTML: design_lint -> design_autofix -> fix remaining findings -> design_lint stage=rendered on a sample render.`,
+    },
+  );
+
+  server.registerTool(
+    "design_get_guide",
+    {
+      title: "Email build guide",
+      description: `Procedural guidance on where generated email breaks and how to avoid it. Call "screenshot-to-layout" before converting any image or Figma design, and "sending-from-your-app" when the CRM sends via Resend, SES, Postmark, SendGrid or Nodemailer. Topics: ${GUIDE_TOPICS.join(", ")}.`,
+      inputSchema: { topic: z.enum(GUIDE_TOPICS as [string, ...string[]]) },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ topic }) => ok({ topic, guide: GUIDES[topic] }, GUIDES[topic]),
+  );
+
+  server.registerTool(
+    "design_get_schema",
+    {
+      title: "Layout schema and module catalogue",
+      description:
+        "Returns the JSON Schema for a Truvek email layout, the module catalogue, supported sending dialects and a worked example. Call once before your first design_compile.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async () =>
+      ok({
+        layout_json_schema: zodToJsonSchema(LayoutSchema, { name: "TruvekLayout", $refStrategy: "none" }),
+        modules: MODULE_CATALOGUE,
+        dialects: Object.values(DIALECT_SPECS).map((d) => ({ id: d.id, label: d.label, platforms: d.platforms })),
+        text_markup: "Text props accept **bold**, [link text](https://url), \\n line breaks and {{field|fallback}} merge fields. Everything else is escaped.",
+        example: {
+          meta: { subject: "{{first_name|Hey}}, your order is on its way", preheader: "Track it any time from your account.", kind: "transactional", lang: "en-AU" },
+          brand: { colors: { primary: "#1E4D3A" } },
+          sections: [
+            { type: "header" },
+            { type: "hero", headline: "It's on the way, {{first_name|friend}}", body: "Order {{order_number|}} left our warehouse today.", button: { label: "Track order", href: "{{tracking_url|https://example.com/account}}" } },
+            { type: "footer", company_name: "Example Pty Ltd", address: "1 Example St, Brisbane QLD 4000" },
+          ],
+        },
+      }),
+  );
+
+  server.registerTool(
+    "design_extract_brand",
+    {
+      title: "Extract brand tokens from the user's own site",
+      description:
+        "Fetches a public https page and returns likely brand colours, font stack and logo candidates to use as layout.brand. Use it on the USER'S OWN site to re-skin a layout traced from a competitor screenshot. Never use a competitor's brand.",
+      inputSchema: { url: z.string().url().describe("The user's own website, https only.") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ url }) => {
+      try {
+        return ok(await extractBrand(url));
+      } catch (e) {
+        return fail(`Could not extract brand: ${(e as Error).message}`, { hint: "Ask the user for their primary colour, logo URL and font instead." });
+      }
+    },
+  );
+
+  server.registerTool(
+    "design_compile",
+    {
+      title: "Compile layout to inbox-proof email",
+      description:
+        "Compiles a Truvek layout into email HTML, a plain-text part and (for dialect 'app') a TypeScript render() module, then lints the result. Handles Outlook VML buttons, ghost tables, hybrid mobile columns, dark mode, preheader padding, accessibility and ESP-specific merge/unsubscribe tags. Returns decisions explaining every rendering choice. Use this instead of writing email HTML by hand. Dialects: app (Resend/SES/Postmark/Nodemailer), handlebars (SendGrid/Mailgun), sfmc, braze, klaviyo, shopify.",
+      inputSchema: {
+        layout: z.record(z.unknown()).describe("A Truvek layout. Call design_get_schema for the shape."),
+        dialect: z.enum(DIALECTS).default("app"),
+        include_html: z.boolean().default(true).describe("Set false in fix loops to save context; HTML size and lint still returned."),
+        verbosity: z.enum(["full", "compact"]).default("full").describe("compact omits per-finding reasoning to save tokens."),
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ layout, dialect, include_html, verbosity }) => {
+      try {
+        const r = compile(layout as never, dialect);
+        const report = lint(r.html, { stage: "template", kind: (layout as { meta?: { kind?: "marketing" | "transactional" } }).meta?.kind ?? "marketing", verbosity });
+        const out = {
+          ...r,
+          html: include_html ? r.html : undefined,
+          render_module: include_html ? r.render_module : r.render_module ? "(omitted: include_html=false)" : undefined,
+          lint: report,
+          dialect_verified: DIALECT_SPECS[dialect].verified,
+          next_step: report.pass
+            ? r.warnings.length
+              ? "Resolve the warnings (placeholders, missing fallbacks), then hand the HTML to the sending platform."
+              : dialect === "app"
+                ? "Save render_module into the app, then call deliver_send_requirements for header and unsubscribe code."
+                : "Paste the HTML into the ESP as a custom HTML template and send a test to a seed list."
+            : "Fix the lint errors in the layout and compile again.",
+        };
+        return ok(out);
+      } catch (e) {
+        if (e instanceof ZodError) {
+          return fail("Layout does not match the schema.", { issues: zodIssues(e), hint: "Call design_get_schema for the exact shape." });
+        }
+        return fail((e as Error).message);
+      }
+    },
+  );
+
+  server.registerTool(
+    "design_lint",
+    {
+      title: "Lint email HTML",
+      description: `Checks any email HTML (hand-written, AI-generated, from an ESP or a CRM) against ${Object.keys(RULES).length} rules covering Outlook, Gmail, mobile, dark mode, accessibility, merge tags, links, images, deliverability, Spam Act basics and code-generation leftovers (unrendered \${}, 'undefined', JSX attributes, Tailwind classes, localhost links). Every finding includes rule id, line, affected clients, why it matters and the fix. Use stage=rendered on the exact HTML a recipient would get.`,
+      inputSchema: {
+        html: z.string().min(1),
+        stage: z.enum(["template", "rendered"]).default("template"),
+        kind: z.enum(["marketing", "transactional"]).default("marketing"),
+        verbosity: z.enum(["full", "compact"]).default("full"),
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ html, stage, kind, verbosity }) => ok(lint(html, { stage, kind, verbosity })),
+  );
+
+  server.registerTool(
+    "design_autofix",
+    {
+      title: "Apply safe mechanical fixes",
+      description:
+        "Applies deterministic fixes that never change how the email looks in good clients (doctype, lang, meta tags, role=presentation, table resets, display:block images, removing scripts) and returns the fixed HTML with the remaining lint findings that need judgement.",
+      inputSchema: {
+        html: z.string().min(1),
+        lang: z.string().optional().describe("e.g. en-AU"),
+        title: z.string().optional().describe("Usually the subject line."),
+        kind: z.enum(["marketing", "transactional"]).default("marketing"),
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ html, lang, title, kind }) => ok(autofix(html, { lang, title, kind, verbosity: "compact" })),
+  );
+
+  server.registerTool(
+    "design_explain_rule",
+    {
+      title: "Explain a lint rule",
+      description: "Full reasoning, affected clients, fix and examples for a rule id from design_lint. Omit rule_id to list every rule.",
+      inputSchema: { rule_id: z.string().optional() },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ rule_id }) => {
+      if (!rule_id) {
+        return ok({
+          ruleset_version: RULESET_VERSION,
+          rules: Object.values(RULES).map((r) => ({ id: r.id, title: r.title, severity: r.severity, category: r.category })),
+        });
+      }
+      const r = RULES[rule_id];
+      return r ? ok({ ruleset_version: RULESET_VERSION, ...r }) : fail(`Unknown rule "${rule_id}".`, { known: Object.keys(RULES) });
+    },
+  );
+
+  server.registerTool(
+    "deliver_send_requirements",
+    {
+      title: "Headers, unsubscribe endpoint and send code for your provider",
+      description:
+        "For CRMs that send through Resend, SES, Postmark, SendGrid, Nodemailer or Mailgun directly. Returns required headers (List-Unsubscribe, RFC 8058 one-click), a signed one-click unsubscribe endpoint, provider send code using the compiled render() module, authentication and suppression requirements, and a pre-send checklist.",
+      inputSchema: {
+        provider: z.enum(PROVIDERS),
+        kind: z.enum(["marketing", "transactional"]).default("marketing"),
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ provider, kind }) => ok(sendRequirements(provider, kind)),
+  );
+
+  return server;
+}
