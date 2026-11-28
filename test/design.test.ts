@@ -34,6 +34,10 @@ describe("compile", () => {
 
   it("uses Klaviyo's URL-only unsubscribe tag", () => {
     expect(compile(layout, "klaviyo").html).toContain("{% unsubscribe_link %}");
+    // Shopify: raw URL variable in href, never unsubscribe_link
+    const shopify = compile(layout, "shopify").html;
+    expect(shopify).toMatch(/href="\{\{ unsubscribe_url \}\}"/);
+    expect(shopify).not.toMatch(/href="\{\{ unsubscribe_link \}\}"/);
   });
 
   it("refuses marketing email without a footer", () => {

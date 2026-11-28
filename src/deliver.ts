@@ -159,11 +159,11 @@ await transport.sendMail({
   list: { unsubscribe: { url: unsubscribeUrl, comment: "Unsubscribe" } },
   headers: { "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
 });`,
-  mailgun: `import formData from "form-data";
-import Mailgun from "mailgun.js";
+  mailgun: `import Mailgun from "mailgun.js";
 import { render } from "./emails/summer-edit";
 
-const mg = new Mailgun(formData).client({ username: "api", key: process.env.MAILGUN_API_KEY! });
+// mailgun.js v14 takes Node's built-in FormData (Node 18+); the form-data package also works.
+const mg = new Mailgun(FormData).client({ username: "api", key: process.env.MAILGUN_API_KEY! });
 const unsubscribeUrl = \`\${process.env.APP_URL}/u/\${signUnsubscribeToken(user.id, "marketing")}\`;
 const { subject, html, text } = render({ first_name: user.firstName, unsubscribe_url: unsubscribeUrl });
 
