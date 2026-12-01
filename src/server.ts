@@ -87,7 +87,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       title: "Email build guide",
       description: `Procedural guidance on where generated email breaks and how to avoid it. Call "screenshot-to-layout" before converting any image or Figma design, and "sending-from-your-app" when the CRM sends via Resend, SES, Postmark, SendGrid or Nodemailer. Topics: ${GUIDE_TOPICS.join(", ")}.`,
       inputSchema: { topic: z.enum(GUIDE_TOPICS as [string, ...string[]]) },
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ topic }) => ok("info", [], { tool: topic === "sending-from-your-app" ? "deliver_send_requirements" : "design_get_schema" }, { topic, guide: GUIDES[topic] }),
   );
@@ -99,7 +99,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       description:
         "Returns the JSON Schema for a Truvek email layout, the module catalogue, supported sending dialects and a worked example. Call once before your first design_compile.",
       inputSchema: {},
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async () =>
       ok("info", [], { tool: "design_compile" }, {
@@ -126,7 +126,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       description:
         "Fetches a public https page and returns likely brand colours, font stack and logo candidates to use as layout.brand. Use it on the USER'S OWN site to re-skin a layout traced from a competitor screenshot. Never use a competitor's brand.",
       inputSchema: { url: z.string().url().describe("The user's own website, https only.") },
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     },
     async ({ url }) => {
       try {
@@ -149,7 +149,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
         include_html: z.boolean().default(true).describe("Set false in fix loops to save context; HTML size and lint still returned."),
         verbosity: z.enum(["full", "compact"]).default("full").describe("compact omits per-finding reasoning to save tokens."),
       },
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ layout, dialect, include_html, verbosity }) => {
       try {
@@ -192,7 +192,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
         kind: z.enum(["marketing", "transactional"]).default("marketing"),
         verbosity: z.enum(["full", "compact"]).default("full"),
       },
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ html, stage, kind, verbosity }) => {
       const report = lint(html, { stage, kind, verbosity });
@@ -212,7 +212,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
         title: z.string().optional().describe("Usually the subject line."),
         kind: z.enum(["marketing", "transactional"]).default("marketing"),
       },
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ html, lang, title, kind }) => {
       const r = autofix(html, { lang, title, kind, verbosity: "compact" });
@@ -226,7 +226,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       title: "Explain a lint rule",
       description: "Full reasoning, affected clients, fix and examples for a rule id from design_lint. Omit rule_id to list every rule.",
       inputSchema: { rule_id: z.string().optional() },
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ rule_id }) => {
       if (!rule_id) {
@@ -252,7 +252,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
         provider: z.enum(PROVIDERS),
         kind: z.enum(["marketing", "transactional"]).default("marketing"),
       },
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ provider, kind }) => ok("info", [], { tool: null }, { ...sendRequirements(provider, kind) }),
   );
