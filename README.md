@@ -20,6 +20,7 @@ Models write email that looks right in a browser and breaks in inboxes. The fail
 | Raw customer data in template literals | HTML injection in email | `render()` module escapes every value |
 | localhost, Vercel preview and relative links | Broken for every recipient | Lint errors |
 | No List-Unsubscribe headers | Gmail and Yahoo bulk sender failures | `deliver_send_requirements` code per provider |
+| Missing or broken SPF, DKIM or DMARC | Mail rejected or sent to spam | `deliver_check_dns` reads the live records |
 | HTML over 102 KB | Gmail clips the footer and unsubscribe | Size budget and warnings |
 | No dark mode | Dark text on dark backgrounds | Remapped neutrals, brand bands kept |
 
@@ -37,6 +38,7 @@ Everything is deterministic and versioned (`ruleset_version`), so results are re
 | `design_autofix` | Safe mechanical fixes, returns what still needs judgement |
 | `design_explain_rule` | Full reasoning and examples for any rule |
 | `deliver_send_requirements` | Headers, RFC 8058 one-click unsubscribe endpoint and send code for Resend, SES, Postmark, SendGrid, Nodemailer, Mailgun |
+| `deliver_check_dns` | Live SPF (including the 10-lookup limit), DMARC, DKIM and MX checks for the sending domain. Reads public DNS only |
 
 ### Dialects
 
@@ -51,6 +53,7 @@ design_extract_brand(user's own site)        # optional
 design_compile(layout, dialect)              # repeat until verdict is not "block"
 comply_check_message(subject, body, consent) # Truvek Comply
 deliver_send_requirements(provider)          # if the app sends its own mail
+deliver_check_dns(domain)                    # then check the sending domain
 ```
 
 One connection gives the agent every Truvek tool, Design and Comply:
@@ -59,7 +62,7 @@ One connection gives the agent every Truvek tool, Design and Comply:
 claude mcp add --transport http truvek https://truvek.io/mcp
 ```
 
-Design on its own stays at `https://design.truvek.io/mcp`, and Comply on its own at `https://truvek.io/comply/mcp` (where its tools have no `comply_` prefix). The full reference is at [truvek.io/tools](https://truvek.io/tools), and [truvek.io/llms.txt](https://truvek.io/llms.txt) has the same for agents.
+Design on its own is at `https://truvek.io/design/mcp` or `https://design.truvek.io/mcp`, and Comply on its own at `https://truvek.io/comply/mcp` (where its tools have no `comply_` prefix). The full reference is at [truvek.io/tools](https://truvek.io/tools), and [truvek.io/llms.txt](https://truvek.io/llms.txt) has the same for agents.
 
 For existing HTML: `design_lint` then `design_autofix`, fix what is left, then `design_lint stage=rendered` on a sample render.
 
