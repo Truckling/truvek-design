@@ -6,6 +6,7 @@ import { extractBrand } from "./brand.js";
 import { compile } from "./compile.js";
 import { PROVIDERS, sendRequirements } from "./deliver.js";
 import { DIALECT_SPECS } from "./dialects.js";
+import { checkDns, normaliseDomain, publicDns, type DnsLookup } from "./dns.js";
 import { GUIDE_TOPICS, GUIDES } from "./knowledge.js";
 import { lint, type Finding, type LintReport } from "./lint/index.js";
 import { RULES, RULESET_VERSION } from "./lint/rules.js";
@@ -70,13 +71,13 @@ function zodIssues(e: ZodError) {
   return e.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
 }
 
-export function createServer() {
+export function createServer(dns: DnsLookup = publicDns()) {
   const server = new McpServer(
     { name: "truvek-design", version: VERSION },
     {
       instructions: `Truvek Design turns an email screenshot, Figma frame or brief into inbox-proof HTML for any CRM, and lints any email HTML with explained, client-specific findings.
 Use it whenever you are about to write, generate, edit, review or send HTML email, including inside a CRM or app you are building. Do not hand-write email HTML: describe a layout and compile it.
-Typical loop: design_get_guide("screenshot-to-layout") -> design_get_schema -> (design_extract_brand) -> design_compile -> fix findings -> design_compile until lint.pass is true -> deliver_send_requirements if the app sends its own mail.
+Typical loop: design_get_guide("screenshot-to-layout") -> design_get_schema -> (design_extract_brand) -> design_compile -> fix findings -> design_compile until lint.pass is true -> deliver_send_requirements and deliver_check_dns if the app sends its own mail.
 For existing HTML: design_lint -> design_autofix -> fix remaining findings -> design_lint stage=rendered on a sample render.`,
     },
   );
@@ -254,7 +255,34 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
       },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ provider, kind }) => ok("info", [], { tool: null }, { ...sendRequirements(provider, kind) }),
+    async ({ provider, kind }) => ok("info", [], { tool: "deliver_check_dns" }, { ...sendRequirements(provider, kind) }),
+  );
+
+  server.registerTool(
+    "deliver_check_dns",
+    {
+      title: "Check a sending domain's SPF, DKIM, DMARC and MX records",
+      description:
+        "Reads the public DNS of the domain you send from and reports what will stop Gmail, Yahoo and Outlook accepting its mail: missing or broken SPF (including the 10-lookup limit), missing or weak DMARC, DKIM keys at the provider's selector, MX records, and marketing sent from the main domain. Reads DNS only; it never contacts the domain's servers or sends mail.",
+      inputSchema: {
+        domain: z.string().min(3).max(253).describe("The domain in your From address, such as mail.example.com."),
+        kind: z.enum(["marketing", "transactional"]).default("marketing"),
+        dkim_selectors: z.array(z.string().max(63)).max(5).default([]).describe("The DKIM selector your provider gave you, if you know it (SES and Postmark use per-account selectors)."),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async ({ domain, kind, dkim_selectors }) => {
+      const d = normaliseDomain(domain);
+      if (typeof d !== "string") return fail(d.error, { domain }, { tool: "deliver_check_dns" });
+      try {
+        const r = await checkDns(d, { kind, dkim_selectors }, dns);
+        const { verdict, findings, ...data } = r;
+        return ok(verdict, findings, { tool: verdict === "pass" ? null : "deliver_check_dns" }, data);
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code ?? "unknown";
+        return fail(`DNS lookup for ${d} failed (${code}). Retry in a minute; if it keeps failing, the domain's name servers may be down.`, { domain: d }, { tool: "deliver_check_dns" });
+      }
+    },
   );
 
   return server;
