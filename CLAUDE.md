@@ -14,6 +14,7 @@ Agent-first MCP server. Agents describe email as a typed layout; we compile inbo
 ## Security baseline (non-negotiable)
 - No secret keys in code, CLAUDE.md, or any committed file. `.env` and local agent files are gitignored.
 - Outbound fetches only through `safeFetch` (https, public IPs, size and time caps).
+- DNS lookups only through `publicDns()` in `dns.ts` (public resolvers, never the host's, which also answers *.railway.internal).
 - Rate limiting and auth stay on `/mcp`.
 - No customer data is logged or stored.
 
@@ -32,5 +33,4 @@ npm run build · npm test · npm run dev (stdio) · npm run start:http
 1. `design_render_preview`: headless Chromium screenshots (light, dark, mobile) returned as images so agents can visually compare with the source screenshot.
 2. `design_diff_against_screenshot`: structural comparison to the source screenshot.
 3. `design_from_html`: reverse an existing ESP template into a layout for migration.
-4. `deliver_check_domain`: live SPF, DKIM, DMARC and MX checks.
-5. Consent and suppression schema tool (`data_*`), journey linter (`journey_*`).
+4. Consent and suppression schema tool (`data_*`), journey linter (`journey_*`).

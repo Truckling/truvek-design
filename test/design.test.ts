@@ -254,7 +254,7 @@ describe("standard response envelope", () => {
     expect(compiled.verdict).not.toBe("block");
     expect(compiled.next_tool).toBe("check_message");
     expect(compiled.next_tool_server).toBe("https://truvek.io/comply/mcp");
-    expect((await call("deliver_send_requirements", { provider: "resend" })).next_tool).toBeNull();
+    expect((await call("deliver_send_requirements", { provider: "resend" })).next_tool).toBe("deliver_check_dns");
     expect((await call("design_compile", { layout: { meta: {}, sections: [] } })).next_tool).toBe("design_get_schema");
   });
 });
