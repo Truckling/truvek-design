@@ -16,6 +16,11 @@ const KEY_HASHES = (process.env.TRUVEK_API_KEYS ?? "")
   .filter(Boolean)
   .map((k) => createHash("sha256").update(k).digest());
 const RATE_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN ?? 120);
+// Public requests to this host's /mcp get a 308 to the canonical address on truvek.io, which
+// relays back here over Railway's private network (a different Host), so there is no loop.
+// Set MCP_REDIRECT_HOST to an empty string to switch the redirect off.
+const REDIRECT_HOST = (process.env.MCP_REDIRECT_HOST ?? "design.truvek.io").toLowerCase();
+export const CANONICAL_MCP = "https://truvek.io/design/mcp";
 
 function keyOk(token: string) {
   const h = createHash("sha256").update(token).digest();
@@ -84,6 +89,15 @@ app.use((_req, res, next) => {
 });
 // Every path is rate limited per IP (or per valid key), before the body is parsed.
 app.use(rateLimit);
+// 308 keeps the method and body, so a POST from an existing install is replayed at the new address.
+app.all("/mcp", (req, res, next) => {
+  const host = (req.header("host") ?? "").split(":")[0].toLowerCase();
+  if (REDIRECT_HOST && host === REDIRECT_HOST) {
+    res.redirect(308, CANONICAL_MCP);
+    return;
+  }
+  next();
+});
 app.use(express.json({ limit: "2mb" }));
 
 app.get("/healthz", (_req, res) => {

@@ -313,7 +313,7 @@ export function lint(raw: string, opts: LintOptions = {}): LintReport {
       }
     }
   });
-  const liveText = visibleText.replace(/[͏‌ \s]+/g, " ").trim();
+  const liveText = visibleText.replace(/[\u034F\u200C\u00A0\s]+/g, " ").trim();
   if (imgs.length >= 2 && liveText.length < 250) c.add("image-heavy", `Only ${liveText.length} characters of live text across ${imgs.length} images.`);
 
   // ---------- links ----------
