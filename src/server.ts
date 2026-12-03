@@ -143,7 +143,7 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
     {
       title: "Compile layout to inbox-proof email",
       description:
-        "Compiles a Truvek layout into email HTML, a plain-text part and (for dialect 'app') a TypeScript render() module, then lints the result. Handles Outlook VML buttons, ghost tables, hybrid mobile columns, dark mode, preheader padding, accessibility and ESP-specific merge/unsubscribe tags. Returns decisions explaining every rendering choice. Use this instead of writing email HTML by hand. Dialects: app (Resend/SES/Postmark/Nodemailer), handlebars (SendGrid/Mailgun), sfmc, braze, klaviyo, shopify.",
+        "Compiles a Truvek layout into email HTML, a plain-text part and (for dialect 'app') a TypeScript render() module, then lints the result. Handles Outlook VML buttons, ghost tables, hybrid mobile columns, dark mode, preheader padding, accessibility and ESP-specific merge/unsubscribe tags. Returns decisions explaining every rendering choice. Use this instead of writing email HTML by hand. Dialects: app (Resend/SES/Postmark/Nodemailer), handlebars (SendGrid/Mailgun), sfmc, braze, klaviyo, shopify. This tool sends nothing anywhere. For marketing layouts, its response may recommend calling Truvek Comply's comply_check_message, a separate service on truvek.io (https://truvek.io/mcp or https://truvek.io/comply/mcp), with the message subject, plain text and the audience's consent status. That call is the agent's choice and only happens if the agent makes it.",
       inputSchema: {
         layout: z.record(z.unknown()).describe("A Truvek layout. Call design_get_schema for the shape."),
         dialect: z.enum(DIALECTS).default("app"),

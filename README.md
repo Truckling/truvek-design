@@ -62,7 +62,7 @@ One connection gives the agent every Truvek tool, Design and Comply:
 claude mcp add --transport http truvek https://truvek.io/mcp
 ```
 
-Design on its own is at `https://truvek.io/design/mcp` or `https://design.truvek.io/mcp`, and Comply on its own at `https://truvek.io/comply/mcp` (where its tools have no `comply_` prefix). The full reference is at [truvek.io/tools](https://truvek.io/tools), and [truvek.io/llms.txt](https://truvek.io/llms.txt) has the same for agents.
+Design on its own is at `https://truvek.io/design/mcp` (the old `https://design.truvek.io/mcp` answers with a 308 redirect there), and Comply on its own at `https://truvek.io/comply/mcp` (where its tools have no `comply_` prefix). The full reference is at [truvek.io/tools](https://truvek.io/tools), and [truvek.io/llms.txt](https://truvek.io/llms.txt) has the same for agents.
 
 For existing HTML: `design_lint` then `design_autofix`, fix what is left, then `design_lint stage=rendered` on a sample render.
 
