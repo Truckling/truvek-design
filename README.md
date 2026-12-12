@@ -21,6 +21,7 @@ Models write email that looks right in a browser and breaks in inboxes. The fail
 | localhost, Vercel preview and relative links | Broken for every recipient | Lint errors |
 | No List-Unsubscribe headers | Gmail and Yahoo bulk sender failures | `deliver_send_requirements` code per provider |
 | Missing or broken SPF, DKIM or DMARC | Mail rejected or sent to spam | `deliver_check_dns` reads the live records |
+| Sending key in the code or a `NEXT_PUBLIC_` variable | Anyone can send as you | `deliver_scan_comms_code` blocks it and masks the key |
 | HTML over 102 KB | Gmail clips the footer and unsubscribe | Size budget and warnings |
 | No dark mode | Dark text on dark backgrounds | Remapped neutrals, brand bands kept |
 
@@ -39,6 +40,7 @@ Everything is deterministic and versioned (`ruleset_version`), so results are re
 | `design_explain_rule` | Full reasoning and examples for any rule |
 | `deliver_send_requirements` | Headers, RFC 8058 one-click unsubscribe endpoint and send code for Resend, SES, Postmark, SendGrid, Nodemailer, Mailgun |
 | `deliver_check_dns` | Live SPF (including the 10-lookup limit), DMARC, DKIM and MX checks for the sending domain. Reads public DNS only |
+| `deliver_scan_comms_code` | Scans the code and config you pass in for hardcoded or browser-exposed provider keys, `.env` missing from `.gitignore`, and sends with no suppression check, idempotency key or bounce webhook. Keys are masked; nothing is stored |
 
 ### Dialects
 
@@ -54,6 +56,7 @@ design_compile(layout, dialect)              # repeat until verdict is not "bloc
 comply_check_message(subject, body, consent) # Truvek Comply
 deliver_send_requirements(provider)          # if the app sends its own mail
 deliver_check_dns(domain)                    # then check the sending domain
+deliver_scan_comms_code(files)               # and the code that sends
 ```
 
 One connection gives the agent every Truvek tool, Design and Comply:

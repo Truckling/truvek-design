@@ -99,6 +99,18 @@ app.all("/mcp", (req, res, next) => {
   next();
 });
 app.use(express.json({ limit: "2mb" }));
+// Express's default handler prints the error stack, and a JSON parse error quotes part of the body.
+// Bodies can hold keys (deliver_scan_comms_code) or customer copy, so body errors are answered here
+// and never logged.
+app.use((err: { status?: number; type?: string }, _req: Request, res: Response, next: NextFunction) => {
+  if (!err?.type) return next(err);
+  const tooLarge = err.type === "entity.too.large";
+  res.status(tooLarge ? 413 : 400).json({
+    jsonrpc: "2.0",
+    error: { code: tooLarge ? -32600 : -32700, message: tooLarge ? "Request body over 2 MB. Send fewer or smaller files per call." : "Parse error: the request body is not valid JSON." },
+    id: null,
+  });
+});
 
 app.get("/healthz", (_req, res) => {
   res.json({ ok: true, name: "truvek-design", version: VERSION });
