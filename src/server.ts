@@ -7,6 +7,7 @@ import { compile } from "./compile.js";
 import { PROVIDERS, sendRequirements } from "./deliver.js";
 import { DIALECT_SPECS } from "./dialects.js";
 import { checkDns, normaliseDomain, publicDns, type DnsLookup } from "./dns.js";
+import { MAX_FILE_CHARS, MAX_FILES, scanCode, validateFiles } from "./scan.js";
 import { GUIDE_TOPICS, GUIDES } from "./knowledge.js";
 import { lint, type Finding, type LintReport } from "./lint/index.js";
 import { RULES, RULESET_VERSION } from "./lint/rules.js";
@@ -77,7 +78,7 @@ export function createServer(dns: DnsLookup = publicDns()) {
     {
       instructions: `Truvek Design turns an email screenshot, Figma frame or brief into inbox-proof HTML for any CRM, and lints any email HTML with explained, client-specific findings.
 Use it whenever you are about to write, generate, edit, review or send HTML email, including inside a CRM or app you are building. Do not hand-write email HTML: describe a layout and compile it.
-Typical loop: design_get_guide("screenshot-to-layout") -> design_get_schema -> (design_extract_brand) -> design_compile -> fix findings -> design_compile until lint.pass is true -> deliver_send_requirements and deliver_check_dns if the app sends its own mail.
+Typical loop: design_get_guide("screenshot-to-layout") -> design_get_schema -> (design_extract_brand) -> design_compile -> fix findings -> design_compile until lint.pass is true -> deliver_send_requirements and deliver_check_dns if the app sends its own mail, and deliver_scan_comms_code on the code that sends it.
 For existing HTML: design_lint -> design_autofix -> fix remaining findings -> design_lint stage=rendered on a sample render.`,
     },
   );
@@ -282,6 +283,34 @@ For existing HTML: design_lint -> design_autofix -> fix remaining findings -> de
         const code = (e as NodeJS.ErrnoException).code ?? "unknown";
         return fail(`DNS lookup for ${d} failed (${code}). Retry in a minute; if it keeps failing, the domain's name servers may be down.`, { domain: d }, { tool: "deliver_check_dns" });
       }
+    },
+  );
+
+  server.registerTool(
+    "deliver_scan_comms_code",
+    {
+      title: "Scan sending code for leaked keys and missing safeguards",
+      description:
+        "Scans the source and config files you pass in for email and SMS sending risks. Blocks on hardcoded Resend, SendGrid, AWS, Postmark, Mailgun, Brevo or Twilio keys, provider keys exposed to browsers through NEXT_PUBLIC_, VITE_ and similar prefixes, and .env files missing from .gitignore. Flags for review send calls with no suppression check, no idempotency key, or no bounce and complaint webhook. Pass file contents, not paths: the server cannot read your disk. JS/TS and Python code, plus .json, .yml, .toml, .ini, .env* and .gitignore. Found keys are masked in the response. The send-code checks match patterns in the files passed in only, so a guard in another file is not seen. Nothing is stored.",
+      inputSchema: {
+        files: z
+          .array(
+            z.object({
+              path: z.string().min(1).max(300).describe("Path from the project root, such as src/lib/email.ts. Used to report findings and spot client files."),
+              content: z.string().max(MAX_FILE_CHARS).describe("The file's full text."),
+            }),
+          )
+          .min(1)
+          .max(MAX_FILES)
+          .describe("The files that send mail or SMS, hold provider config, or handle provider webhooks, plus .gitignore. Up to 50 files and 1,000,000 characters per call."),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ files }) => {
+      const problem = validateFiles(files);
+      if (problem) return fail(problem, { files: files.length }, { tool: "deliver_scan_comms_code" });
+      const { verdict, findings, ...data } = scanCode(files);
+      return ok(verdict, findings, { tool: verdict === "pass" ? null : "deliver_scan_comms_code" }, data);
     },
   );
 
